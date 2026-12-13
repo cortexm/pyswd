@@ -5,6 +5,11 @@ import unittest
 import swd
 
 
+def _data(size):
+    """Test data as bytes, Swd.write_mem* passes bytes to driver"""
+    return bytes(i % 256 for i in range(size))
+
+
 class FncMock():
     """Function mock"""
     def __init__(self, default_return=None):
@@ -538,7 +543,7 @@ class TestWriteMem(_TestSwd):
 
     def test_4bytes(self):
         """Test writing memory"""
-        data = list(range(4))
+        data = _data(4)
         self._swd.write_mem(0x20000000, data)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x20000000, 'data': data},
@@ -546,7 +551,7 @@ class TestWriteMem(_TestSwd):
 
     def test_64bytes(self):
         """Test writing memory"""
-        data = list(range(64))
+        data = _data(64)
         self._swd.write_mem(0xd1000004, data)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0xd1000004, 'data': data},
@@ -554,7 +559,7 @@ class TestWriteMem(_TestSwd):
 
     def test_1024bytes(self):
         """Test writing memory"""
-        data = list(range(1024))
+        data = _data(1024)
         self._swd.write_mem(0x22000008, data)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x22000008, 'data': data},
@@ -562,7 +567,7 @@ class TestWriteMem(_TestSwd):
 
     def test_1028bytes(self):
         """Test writing memory"""
-        data = list(range(1028))
+        data = _data(1028)
         self._swd.write_mem(0xd300000c, data)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0xd300000c, 'data': data[:1024]},
@@ -571,7 +576,7 @@ class TestWriteMem(_TestSwd):
 
     def test_2048bytes(self):
         """Test writing memory"""
-        data = list(range(2048))
+        data = _data(2048)
         self._swd.write_mem(0x24000010, data)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x24000010, 'data': data[:1024]},
@@ -584,7 +589,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_1byte(self):
         """Test writing memory"""
-        data = list(range(1))
+        data = _data(1)
         self._swd.write_mem(0x30000000, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x30000000, 'data': data},
@@ -592,7 +597,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_63bytes(self):
         """Test writing memory"""
-        data = list(range(63))
+        data = _data(63)
         self._swd.write_mem(0xc1000004, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xc1000004, 'data': data},
@@ -600,7 +605,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_65bytes(self):
         """Test writing memory"""
-        data = list(range(65))
+        data = _data(65)
         self._swd.write_mem(0x32000008, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x32000048, 'data': data[64:]},
@@ -611,7 +616,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_1023bytes(self):
         """Test writing memory"""
-        data = list(range(1023))
+        data = _data(1023)
         self._swd.write_mem(0xc300000c, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xc3000408, 'data': data[1020:]},
@@ -622,7 +627,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_1025bytes(self):
         """Test writing memory"""
-        data = list(range(1025))
+        data = _data(1025)
         self._swd.write_mem(0x34000010, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x34000410, 'data': data[1024:]},
@@ -633,7 +638,7 @@ class TestWriteMemUnalignedSize(_TestSwd):
 
     def test_1087bytes(self):
         """Test writing memory"""
-        data = list(range(1087))
+        data = _data(1087)
         self._swd.write_mem(0xc5000014, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xc5000414, 'data': data[1024:]},
@@ -648,7 +653,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_4bytes(self):
         """Test writing memory"""
-        data = list(range(4))
+        data = _data(4)
         self._swd.write_mem(0x40000001, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x40000001, 'data': data},
@@ -656,7 +661,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_64bytes(self):
         """Test writing memory"""
-        data = list(range(64))
+        data = _data(64)
         self._swd.write_mem(0xb1000005, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xb1000005, 'data': data[:63]},
@@ -665,7 +670,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_67bytes(self):
         """Test writing memory"""
-        data = list(range(67))
+        data = _data(67)
         self._swd.write_mem(0x42000009, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x42000009, 'data': data[:63]},
@@ -676,7 +681,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_126bytes(self):
         """Test writing memory"""
-        data = list(range(126))
+        data = _data(126)
         self._swd.write_mem(0xb300000d, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xb300000d, 'data': data[:63]},
@@ -685,7 +690,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_1024bytes(self):
         """Test writing memory"""
-        data = list(range(1023))
+        data = _data(1023)
         self._swd.write_mem(0x44000011, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x44000011, 'data': data[:63]},
@@ -696,7 +701,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_1087bytes(self):
         """Test writing memory"""
-        data = list(range(1087))
+        data = _data(1087)
         self._swd.write_mem(0xb5000015, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0xb5000015, 'data': data[:63]},
@@ -707,7 +712,7 @@ class TestWriteMemUnalignedAddress(_TestSwd):
 
     def test_1150bytes(self):
         """Test writing memory"""
-        data = list(range(1150))
+        data = _data(1150)
         self._swd.write_mem(0x46000019, data)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x46000019, 'data': data[:63]},
