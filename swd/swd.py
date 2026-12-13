@@ -212,10 +212,11 @@ class Swd():
 
         Arguments:
             address: address in memory
-            pattern: list of bytes to fill
+            pattern: bytes or iterable of bytes to fill
             size: number of bytes to fill
         """
         index = 0
+        pattern = bytes(pattern)
         data = pattern * (
             (min(size, self._drv.maximum_32bit_data) // len(pattern)) + 1)
         while size:
@@ -269,10 +270,11 @@ class Swd():
 
         Arguments:
             address: address in memory
-            pattern: list of bytes to fill
+            pattern: bytes or iterable of bytes to fill
             size: number of bytes to fill
         """
         index = 0
+        pattern = bytes(pattern)
         data = pattern * ((min(size, self._drv.maximum_8bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_8bit_data)
@@ -318,10 +320,11 @@ class Swd():
 
         Arguments:
             address: address in memory
-            pattern: list of bytes to fill
+            pattern: bytes or iterable of bytes to fill
             size: number of bytes to fill
         """
         index = 0
+        pattern = bytes(pattern)
         data = pattern * ((min(size, self._drv.maximum_16bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_16bit_data)
@@ -367,10 +370,11 @@ class Swd():
 
         Arguments:
             address: address in memory
-            pattern: list of bytes to fill
+            pattern: bytes or iterable of bytes to fill
             size: number of bytes to fill
         """
         index = 0
+        pattern = bytes(pattern)
         data = pattern * ((min(size, self._drv.maximum_32bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_32bit_data)

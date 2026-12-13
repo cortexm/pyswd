@@ -10,6 +10,17 @@ def _data(size):
     return bytes(i % 256 for i in range(size))
 
 
+def _fill_data(pattern, size):
+    """Expected data written by Swd.fill_mem* for pattern and size"""
+    return bytes((list(pattern) * (size // len(pattern) + 1))[:size])
+
+
+def _check_bytes(data):
+    """Driver accepts only bytes, same as real ST-Link USB layer"""
+    if not isinstance(data, bytes):
+        raise TypeError(f"data are not type of bytes: {type(data)}")
+
+
 class FncMock():
     """Function mock"""
     def __init__(self, default_return=None):
@@ -73,6 +84,7 @@ class DrvMock():
 
     def write_mem8(self, address, data):
         """Mock write_mem8"""
+        _check_bytes(data)
         return self.write_mem8_mock.fnc(
             address=address,
             data=data)
@@ -85,6 +97,7 @@ class DrvMock():
 
     def write_mem16(self, address, data):
         """Mock write_mem16"""
+        _check_bytes(data)
         return self.write_mem16_mock.fnc(
             address=address,
             data=data)
@@ -97,6 +110,7 @@ class DrvMock():
 
     def write_mem32(self, address, data):
         """Mock write_mem32"""
+        _check_bytes(data)
         return self.write_mem32_mock.fnc(
             address=address,
             data=data)
@@ -730,7 +744,7 @@ class TestFillMem(_TestSwd):
     def test_4bytes(self):
         """Test filling memory"""
         size = 4
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x50000000, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x50000000, 'data': data},
@@ -739,7 +753,7 @@ class TestFillMem(_TestSwd):
     def test_64bytes(self):
         """Test filling memory"""
         size = 64
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0xa1000004, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0xa1000004, 'data': data},
@@ -748,7 +762,7 @@ class TestFillMem(_TestSwd):
     def test_1024bytes(self):
         """Test filling memory"""
         size = 1024
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x52000008, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x52000008, 'data': data},
@@ -757,7 +771,7 @@ class TestFillMem(_TestSwd):
     def test_1028bytes(self):
         """Test filling memory"""
         size = 1028
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0xa300000c, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0xa300000c, 'data': data[:1024]},
@@ -767,7 +781,7 @@ class TestFillMem(_TestSwd):
     def test_2048bytes(self):
         """Test filling memory"""
         size = 2048
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x54000010, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
             {'address': 0x54000010, 'data': data[:1024]},
@@ -782,7 +796,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_1byte(self):
         """Test filling memory"""
         size = 1
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x60000000, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x60000000, 'data': data},
@@ -791,7 +805,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_63bytes(self):
         """Test filling memory"""
         size = 63
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x91000004, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x91000004, 'data': data},
@@ -800,7 +814,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_65bytes(self):
         """Test filling memory"""
         size = 65
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x62000008, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x62000048, 'data': data[64:]},
@@ -812,7 +826,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_1023bytes(self):
         """Test filling memory"""
         size = 1023
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x9300000c, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x93000408, 'data': data[1020:]},
@@ -824,7 +838,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_1025bytes(self):
         """Test filling memory"""
         size = 1025
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x64000010, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x64000410, 'data': data[1024:]},
@@ -836,7 +850,7 @@ class TestFillMemUnalignedSize(_TestSwd):
     def test_1087bytes(self):
         """Test filling memory"""
         size = 1087
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x95000014, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x95000414, 'data': data[1024:]},
@@ -853,7 +867,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_4bytes(self):
         """Test filling memory"""
         size = 4
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x70000001, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x70000001, 'data': data},
@@ -862,7 +876,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_64bytes(self):
         """Test filling memory"""
         size = 64
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x81000005, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x81000005, 'data': data},
@@ -871,7 +885,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_67bytes(self):
         """Test filling memory"""
         size = 67
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x72000009, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x72000009, 'data': data[:63]},
@@ -883,7 +897,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_126bytes(self):
         """Test filling memory"""
         size = 126
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x8300000d, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x8300000d, 'data': data[:63]},
@@ -893,7 +907,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_1024bytes(self):
         """Test filling memory"""
         size = 1023
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x74000011, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x74000011, 'data': data[:63]},
@@ -905,7 +919,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_1087bytes(self):
         """Test filling memory"""
         size = 1087
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x85000015, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x85000015, 'data': data[:63]},
@@ -917,7 +931,7 @@ class TestFillMemUnalignedAddress(_TestSwd):
     def test_1150bytes(self):
         """Test filling memory"""
         size = 1150
-        data = (self._PATTERN * (size // len(self._PATTERN) + 1))[:size]
+        data = _fill_data(self._PATTERN, size)
         self._swd.fill_mem(0x76000019, self._PATTERN, size)
         self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
             {'address': 0x76000019, 'data': data[:63]},
@@ -933,7 +947,7 @@ class TestFillMem8(_TestSwd):
     _MAXIMUM_8BIT_DATA = 64
 
     def _test_fill_mem8(self, address, pattern, size):
-        data = (pattern * (size // len(pattern) + 1))[:size]
+        data = _fill_data(pattern, size)
         expected = []
         index = 0
         while index < size:
@@ -967,7 +981,7 @@ class TestFillMem16(_TestSwd):
     _MAXIMUM_16BIT_DATA = 1024
 
     def _test_fill_mem16(self, address, pattern, size):
-        data = (pattern * (size // len(pattern) + 1))[:size]
+        data = _fill_data(pattern, size)
         expected = []
         index = 0
         while index < size:
@@ -1001,7 +1015,7 @@ class TestFillMem32(_TestSwd):
     _MAXIMUM_32BIT_DATA = 1024
 
     def _test_fill_mem32(self, address, pattern, size):
-        data = (pattern * (size // len(pattern) + 1))[:size]
+        data = _fill_data(pattern, size)
         expected = []
         index = 0
         while index < size:
