@@ -401,7 +401,7 @@ action                actions will be processed sequentially
 -d, --debug           increase debug output
 -i, --info            increase info output
 -v, --verbose         increase verbose output
--f FREQ, --freq FREQ  set SWD frequency
+-f FREQ, --freq FREQ  set SWD frequency (default: 4000000 Hz)
 -s SERIAL, --serial SERIAL
                         select ST-Link by serial number (enough is part of serial number: begin or end
 ```

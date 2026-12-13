@@ -6,6 +6,7 @@ import importlib.metadata as _metadata
 import sys
 import time
 import swd
+import swd.cortexm
 import swd.stlink
 import swd.stlink.usb
 
@@ -83,8 +84,8 @@ def _configure_argparse():
         "-d", "--debug", action="count", default=0,
         help="increase debug output")
     parser.add_argument(
-        "-f", "--freq", type=int,
-        help="set SWD frequency")
+        "-f", "--freq", type=int, default=swd.Swd.DEFAULT_SWD_FREQUENCY,
+        help="set SWD frequency (default: %(default)d Hz)")
     parser.add_argument(
         "-s", "--serial", type=str, default='',
         help="select ST-Link by serial number")
@@ -474,6 +475,8 @@ class Application:
             self.print_error(f"Stlink error: {err}.")
         except swd.stlink.usb.StlinkUsbException as err:
             self.print_error(f"StlinkCom error: {err}.")
+        except swd.cortexm.CortexMException as err:
+            self.print_error(f"CortexM error: {err}.")
         except KeyboardInterrupt:
             self.print_info("Interrupted.")
             # conventional exit code for termination by SIGINT

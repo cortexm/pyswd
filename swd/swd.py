@@ -8,7 +8,11 @@ from swd.stlink import Stlink as _Stlink
 class Swd():
     """Swd class"""
 
-    def __init__(self, swd_frequency=None, driver=None, serial_no='', debug=0):
+    DEFAULT_SWD_FREQUENCY = 4000000
+
+    def __init__(
+            self, swd_frequency=DEFAULT_SWD_FREQUENCY, driver=None,
+            serial_no='', debug=0):
         self._debug = debug
         if driver is None:
             # default SWD driver is Stlink
