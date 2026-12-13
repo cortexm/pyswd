@@ -15,12 +15,16 @@ Main purpose of python module is to create automated functional and hardware tes
 ### OS
 PYSWD will work on Linux, Mac and Windows.
 ### Python
-Python 3.7+
+Python 3.8+
 ### Dependencies
-- [pyusb](https://github.com/walac/pyusb) - prefer latest version from github, especially on Windows platgorm
+- [pyusb](https://github.com/pyusb/pyusb)
 - [libusb](https://github.com/libusb/libusb)
 
 ## Installation:
+### from PyPI
+```
+pip3 install pyswd
+```
 ### from downloaded sources
 ```
 pip3 install .

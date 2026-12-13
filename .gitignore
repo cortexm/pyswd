@@ -1,6 +1,9 @@
+__pycache__
+*.pyc
 build
 dist
 .*
+!.gitignore
+!.github
 *.egg-info
-__pycache__
-*.pyc
+_version.py

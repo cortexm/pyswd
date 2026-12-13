@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyswd"
+dynamic = ["version"]
+description = "SWD debugging tool"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+authors = [
+    { name = "Pavel Revak", email = "pavel.revak@gmail.com" }
+]
+keywords = ["SWD", "debugger", "STM32", "STLINK", "CORTEX-M", "ARM"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Embedded Systems",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "pyusb>=1.0.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/cortexm/pyswd"
+
+[project.scripts]
+pyswd = "swd._app:main"
+
+[tool.setuptools.packages.find]
+include = ["swd*"]
+
+[tool.setuptools_scm]
+write_to = "swd/_version.py"
+fallback_version = "0.0.0"

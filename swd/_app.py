@@ -1,25 +1,28 @@
 """Application
 """
 
+import argparse
+import importlib.metadata as _metadata
+import itertools
 import sys
 import time
-import argparse
-import itertools
 import swd
 import swd.stlink
 import swd.stlink.usb
-import swd.__about__
 
 
 class PyswdException(Exception):
     """Exception"""
 
 
-_VERSION_STR = "%s %s (%s <%s>)" % (
-    swd.__about__.APP_NAME,
-    swd.__about__.VERSION,
-    swd.__about__.AUTHOR,
-    swd.__about__.AUTHOR_EMAIL)
+_APP_NAME = "pyswd"
+
+try:
+    _about = _metadata.metadata(_APP_NAME)
+    _VERSION_STR = "%s %s (%s)" % (
+        _about["Name"], _about["Version"], _about["Author-email"])
+except _metadata.PackageNotFoundError:
+    _VERSION_STR = "%s (not installed)" % _APP_NAME
 _ACTIONS_HELP_STR = """
 list of available actions:
   dump8:{addr}[:{size}]     print content of memory 8 bit register or dump
@@ -63,7 +66,7 @@ list of available actions:
 def _configure_argparse():
     """configure and process command line arguments"""
     parser = argparse.ArgumentParser(
-        prog=swd.__about__.APP_NAME,
+        prog=_APP_NAME,
         formatter_class=argparse.RawTextHelpFormatter,
         epilog=_ACTIONS_HELP_STR)
     parser.add_argument(
