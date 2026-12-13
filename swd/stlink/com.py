@@ -676,7 +676,7 @@ class StlinkCom:
             csw: CSWR value for the access
 
         Return:
-            list of read data
+            bytes of read data
         """
         cmd = _struct.pack(
             '<BBLHL',
@@ -695,7 +695,7 @@ class StlinkCom:
 
         Arguments:
             address: address in memory
-            data: list of bytes to write into memory
+            data: bytes of data to write into memory
             ap: AP number to access
             csw: CSWR value for the access
         """
@@ -721,7 +721,7 @@ class StlinkCom:
             csw: CSWR value for the access
 
         Return:
-            list of read data
+            bytes of read data
         """
         cmd = _struct.pack(
             '<BBLHL',
@@ -740,7 +740,7 @@ class StlinkCom:
 
         Arguments:
             address: address in memory
-            data: list of bytes to write into memory
+            data: bytes of data to write into memory
             ap: AP number to access
             csw: CSWR value for the access
         """

@@ -3,7 +3,6 @@
 
 import argparse
 import importlib.metadata as _metadata
-import itertools
 import sys
 import time
 import swd
@@ -95,16 +94,6 @@ def _configure_argparse():
     return parser.parse_args()
 
 
-def chunks(data, chunk_size):
-    """Yield chunks"""
-    data = iter(data)
-    while True:
-        chunk = list(itertools.islice(data, 0, chunk_size))
-        if not chunk:
-            return
-        yield chunk
-
-
 def split_lines(data_chunks, line_size=16):
     """Split stream of bytes chunks into lines with line_size bytes"""
     rest = b''
@@ -129,16 +118,16 @@ def hex_line8(chunk):
 def hex_line16(chunk):
     """Create 16 bit hex string from bytes in chunk"""
     result = ' '.join([
-        '%04x' % int.from_bytes(part, byteorder='little')
-        for part in chunks(chunk, 2)])
+        '%04x' % int.from_bytes(chunk[index:index + 2], byteorder='little')
+        for index in range(0, len(chunk), 2)])
     return result.ljust((16 // 2) * 5 - 1)
 
 
 def hex_line32(chunk):
     """Create 32 bit hex string from bytes in chunk"""
     result = ' '.join([
-        '%08x' % int.from_bytes(part, byteorder='little')
-        for part in chunks(chunk, 4)])
+        '%08x' % int.from_bytes(chunk[index:index + 4], byteorder='little')
+        for index in range(0, len(chunk), 4)])
     return result.ljust((16 // 4) * 9 - 1)
 
 
@@ -325,10 +314,9 @@ class Application:
         if addr % 4 == 0 and len(params) == 2:
             self._swd.set_mem32(addr, convert_numeric(params[1], 32))
         else:
-            data = []
-            for i in params[1:]:
-                data.extend(
-                    convert_numeric(i, 32).to_bytes(4, byteorder='little'))
+            data = b''.join(
+                convert_numeric(i, 32).to_bytes(4, byteorder='little')
+                for i in params[1:])
             self._swd.write_mem(addr, data)
 
     def action_set16(self, params):
@@ -336,9 +324,9 @@ class Application:
         if len(params) < 2:
             raise PyswdException("require at least 2 parameters")
         addr = convert_numeric(params[0])
-        data = []
-        for i in params[1:]:
-            data.extend(convert_numeric(i, 16).to_bytes(2, byteorder='little'))
+        data = b''.join(
+            convert_numeric(i, 16).to_bytes(2, byteorder='little')
+            for i in params[1:])
         self._swd.write_mem(addr, data)
 
     def action_set8(self, params):
@@ -346,7 +334,7 @@ class Application:
         if len(params) < 2:
             raise PyswdException("require at least 2 parameters")
         addr = convert_numeric(params[0])
-        data = [convert_numeric(i, 8) for i in params[1:]]
+        data = bytes(convert_numeric(i, 8) for i in params[1:])
         self._swd.write_mem(addr, data)
 
     def action_set(self, params):

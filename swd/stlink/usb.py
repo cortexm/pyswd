@@ -233,8 +233,8 @@ class StlinkUsb:
         """Transfer command between ST-Link
 
         Arguments:
-            command: is an list of bytes with command (max 16 bytes)
-            data: data will be sent after command
+            command: bytes with command (max 16 bytes)
+            data: bytes which will be sent after command
             rx_length: number of expected data to receive after command
                 and data transfer
             timeout: maximum waiting time for received data in ms

@@ -384,13 +384,13 @@ class Stlink:
 
         Arguments:
             address: address in memory
-            data: bytes of data to write into memory
+            data: bytes or bytes-like object to write into memory
         """
         if len(data) > self.maximum_8bit_data:
             raise StlinkException(
                 'Too many Bytes to write (maximum is %d Bytes)'
                 % self.maximum_8bit_data)
-        self._com.write_mem8(address, data, **kwargs)
+        self._com.write_mem8(address, bytes(data), **kwargs)
         if check_last_error_status:
             self._check_last_rw_state()
 
@@ -405,7 +405,7 @@ class Stlink:
             size: number of bytes to read from memory
 
         Return:
-            list of read data
+            bytes of read data
         """
         if self._version.major <= 2 and self._version.jtag < 26:
             raise StlinkException(self._version.str, "J26")
@@ -427,7 +427,7 @@ class Stlink:
 
         Arguments:
             address: address in memory
-            data: list of bytes to write into memory
+            data: bytes or bytes-like object to write into memory
         """
         if self._version.major <= 2 and self._version.jtag < 26:
             raise StlinkException(self._version.str, "J26")
@@ -436,7 +436,7 @@ class Stlink:
             raise StlinkException(
                 'Too many Bytes to write (maximum is %d Bytes)'
                 % self.maximum_32bit_data)
-        self._com.write_mem16(address, data, **kwargs)
+        self._com.write_mem16(address, bytes(data), **kwargs)
         if check_last_error_status:
             self._check_last_rw_state()
 
@@ -451,7 +451,7 @@ class Stlink:
             size: number of bytes to read from memory
 
         Return:
-            list of read data
+            bytes of read data
         """
         _check_alignment(4, address=address, size=size)
         if size > self.maximum_32bit_data:
@@ -471,13 +471,13 @@ class Stlink:
 
         Arguments:
             address: address in memory
-            data: list of bytes to write into memory
+            data: bytes or bytes-like object to write into memory
         """
         _check_alignment(4, address=address, size=len(data))
         if len(data) > self.maximum_32bit_data:
             raise StlinkException(
                 'Too many Bytes to write (maximum is %d Bytes)'
                 % self.maximum_32bit_data)
-        self._com.write_mem32(address, data, **kwargs)
+        self._com.write_mem32(address, bytes(data), **kwargs)
         if check_last_error_status:
             self._check_last_rw_state()

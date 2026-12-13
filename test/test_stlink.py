@@ -5,6 +5,11 @@ import unittest
 import swd.stlink
 
 
+def _data(size):
+    """Test data as bytes"""
+    return bytes(i % 256 for i in range(size))
+
+
 class FncMock():
     """Function mock"""
     def __init__(self):
@@ -240,7 +245,7 @@ class TestStlinkReadMem8(_TestStlink):
 
     def test_1byte(self):
         """test reading emory with 8 bit access"""
-        data = list(range(1))
+        data = _data(1)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -255,7 +260,7 @@ class TestStlinkReadMem8(_TestStlink):
 
     def test_64bytes(self):
         """test reading memory with 8 bit access"""
-        data = list(range(64))
+        data = _data(64)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -282,7 +287,7 @@ class TestStlinkWriteMem8(_TestStlink):
 
     def test_1byte(self):
         """test writing memory with 8 bit access"""
-        data = list(range(1))
+        data = _data(1)
         self._usb.xfer_mock.set_return_data([
             None,
             None,
@@ -297,7 +302,7 @@ class TestStlinkWriteMem8(_TestStlink):
 
     def test_64bytes(self):
         """test writing memory with 8 bit access"""
-        data = list(range(64))
+        data = _data(64)
         self._usb.xfer_mock.set_return_data([
             None,
             None,
@@ -309,6 +314,18 @@ class TestStlinkWriteMem8(_TestStlink):
                 0x00, 0x00, 0x00, 0x00,
             ]), 'data': data, 'rx_length': 0, 'tout': 200},
         ])
+
+    def test_bytes_like(self):
+        """test writing list and bytearray, driver sends bytes"""
+        for data in ([1, 2, 3], bytearray([1, 2, 3])):
+            self._stlink.write_mem8(
+                0x20001000, data, check_last_error_status=False)
+            self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+                {'command': bytes([
+                    0xf2, 0x0d, 0x00, 0x10, 0x00, 0x20, 0x03, 0x00,
+                    0x00, 0x00, 0x00, 0x00,
+                ]), 'data': b'\x01\x02\x03', 'rx_length': 0, 'tout': 200},
+            ])
 
     def test_over_size(self):
         """test setting memory register with unaligned address"""
@@ -325,7 +342,7 @@ class TestStlinkReadMem16(_TestStlink):
 
     def test_4bytes(self):
         """test reading emory with 16 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -340,7 +357,7 @@ class TestStlinkReadMem16(_TestStlink):
 
     def test_1024bytes(self):
         """test reading memory with 16 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -383,7 +400,7 @@ class TestStlinkWriteMem16(_TestStlink):
 
     def test_4bytes(self):
         """test writing memory with 16 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._stlink.write_mem16(0x20001000, data, check_last_error_status=False)
         self.assertEqual(self._usb.xfer_mock.get_call_log(), [
             {'command': bytes([
@@ -394,7 +411,7 @@ class TestStlinkWriteMem16(_TestStlink):
 
     def test_1024bytes(self):
         """test writing memory with 16 bit access"""
-        data = list(range(1024))
+        data = _data(1024)
         self._stlink.write_mem16(0x20001000, data, check_last_error_status=False)
         self.assertEqual(self._usb.xfer_mock.get_call_log(), [
             {'command': bytes([
@@ -436,7 +453,7 @@ class TestStlinkReadMem32(_TestStlink):
 
     def test_4bytes(self):
         """test reading emory with 32 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -451,7 +468,7 @@ class TestStlinkReadMem32(_TestStlink):
 
     def test_1024bytes(self):
         """test reading memory with 32 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._usb.xfer_mock.set_return_data([
             data,
         ])
@@ -494,7 +511,7 @@ class TestStlinkWriteMem32(_TestStlink):
 
     def test_4bytes(self):
         """test writing memory with 32 bit access"""
-        data = list(range(4))
+        data = _data(4)
         self._stlink.write_mem32(0x20001000, data, check_last_error_status=False)
         self.assertEqual(self._usb.xfer_mock.get_call_log(), [
             {'command': bytes([
@@ -505,7 +522,7 @@ class TestStlinkWriteMem32(_TestStlink):
 
     def test_1024bytes(self):
         """test writing memory with 32 bit access"""
-        data = list(range(1024))
+        data = _data(1024)
         self._stlink.write_mem32(0x20001000, data, check_last_error_status=False)
         self.assertEqual(self._usb.xfer_mock.get_call_log(), [
             {'command': bytes([
