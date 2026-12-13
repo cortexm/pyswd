@@ -171,6 +171,8 @@ def convert_numeric(num, max_bits=32):
             ret = int(num, 0)
     except ValueError:
         raise PyswdException('number "%s" has wrong format' % num)
+    if ret < 0:
+        raise PyswdException('number "%s" must not be negative' % num)
     if ret >= pow(2, max_bits):
         raise PyswdException(
             '%s is too big, number must fit into %d bits' % (num, max_bits))

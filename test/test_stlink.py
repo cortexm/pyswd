@@ -40,14 +40,15 @@ class ComMock():
     """Com Mock class for testing Stlink class"""
     STLINK_MAXIMUM_TRANSFER_SIZE = 1024
 
-    def __init__(self):
+    def __init__(self, dev_name='V2'):
         self.xfer_mock = FncMock()
         self.link_frequency = None
+        self._dev_name = dev_name
 
     @property
     def dev_name(self):
         """Mock device name"""
-        return 'V2'
+        return self._dev_name
 
     def set_link_frequency(self, frequency):
         """Mock set_link_frequency"""
@@ -293,6 +294,24 @@ class TestStlinkAp(_TestStlink):
             {'command': bytes([
                 0xf2, 0x35, 0x00, 0x00, 0x00, 0x20, 0x78, 0x56, 0x34, 0x12,
             ]), 'data': None, 'rx_length': 2, 'tout': 200},
+        ])
+
+    def test_set_mem32_default_ap(self):
+        """set_mem32 on other AP uses memory write command"""
+        self._usb.xfer_mock.set_return_data([
+            None,
+            bytes([0x80]) + bytes(11),
+        ])
+        self._stlink.set_mem32(0x20000000, 0x12345678)
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+            {'command': bytes([
+                0xf2, 0x08, 0x00, 0x00, 0x00, 0x20, 0x04, 0x00,
+                0x01, 0x00, 0x00, 0x00,
+            ]), 'data': bytes([0x78, 0x56, 0x34, 0x12]), 'rx_length': 0,
+             'tout': 200},
+            {'command': bytes([
+                0xf2, 0x3e,
+            ]), 'data': None, 'rx_length': 12, 'tout': 200},
         ])
 
     def test_read_mem8_ap0(self):
@@ -704,3 +723,156 @@ class TestStlinkSwdFreq(_TestStlink):
         with self.assertRaises(swd.stlink.StlinkException):
             self._stlink.set_swd_freq(1000)
         self.assertIsNone(self._usb.link_frequency)
+
+
+def _create_stlink(version, mode=0x02, dev_name='V2', version_ex=None):
+    """Create Stlink with mocked USB
+
+    Arguments:
+        version: 16 bit version word from GET_VERSION
+        mode: current mode of ST-Link
+        dev_name: USB device name
+        version_ex: response for GET_VERSION_EX (V3)
+
+    Return:
+        tuple (Stlink, ComMock, list of commands sent by constructor)
+    """
+    usb = ComMock(dev_name)
+    responses = [version.to_bytes(2, 'big') + bytes([0x83, 0x04, 0x48, 0x37])]
+    if version_ex is not None:
+        responses.append(version_ex)
+    responses += [bytes([mode, 0x00]), None, bytes([0x80, 0x00])]
+    usb.xfer_mock.set_return_data(responses)
+    stlink = swd.stlink.Stlink(usb=usb)
+    commands = [call['command'] for call in usb.xfer_mock.get_call_log()]
+    return stlink, usb, commands
+
+
+class TestStlinkLeaveState(unittest.TestCase):
+    """ST-Link leaves current mode before entering SWD debug mode"""
+
+    def _commands(self, mode):
+        _, _, commands = _create_stlink(0x28c7, mode=mode)
+        return commands[2:]
+
+    def test_dfu(self):
+        """DFU mode"""
+        self.assertEqual(self._commands(0x00), [
+            bytes([0xf3, 0x07]), bytes([0xf2, 0x30, 0xa3])])
+
+    def test_mass(self):
+        """mass storage mode"""
+        self.assertEqual(self._commands(0x01), [
+            bytes([0xf3, 0x07]), bytes([0xf2, 0x30, 0xa3])])
+
+    def test_debug(self):
+        """debug mode"""
+        self.assertEqual(self._commands(0x02), [
+            bytes([0xf2, 0x21]), bytes([0xf2, 0x30, 0xa3])])
+
+    def test_swim(self):
+        """SWIM mode"""
+        self.assertEqual(self._commands(0x03), [
+            bytes([0xf4, 0x01]), bytes([0xf2, 0x30, 0xa3])])
+
+
+class TestStlinkV3(unittest.TestCase):
+    """ST-Link/V3 version and SWD frequency"""
+
+    def setUp(self):
+        # major 3, SWIM 1, JTAG 7, MSC 2, bridge 4, VID, PID
+        version_ex = bytes([
+            0x03, 0x01, 0x07, 0x02, 0x04, 0x00, 0x00, 0x00,
+            0x83, 0x04, 0x4f, 0x37])
+        self._stlink, self._usb, self._commands = _create_stlink(
+            0x3000, dev_name='V3', version_ex=version_ex)
+
+    def test_version_commands(self):
+        """GET_VERSION_EX is used for V3"""
+        self.assertEqual(self._commands[:2], [
+            bytes([0xf1, 0x80]), bytes([0xfb, 0x80])])
+
+    def test_version(self):
+        """version from GET_VERSION_EX"""
+        version = self._stlink.get_version()
+        self.assertEqual(version.major, 3)
+        self.assertEqual(version.jtag, 7)
+        self.assertEqual(version.swim, 1)
+        self.assertEqual(version.mass, 2)
+        self.assertEqual(version.bridge, 4)
+        self.assertEqual(version.str, 'ST-Link/V3 V3J7S1M2B4')
+
+    @staticmethod
+    def _com_freq(current_khz, frequencies_khz):
+        """Response for GET_COM_FREQ"""
+        padded = list(frequencies_khz) + [0] * (10 - len(frequencies_khz))
+        return (
+            bytes([0x80, 0x00, 0x00, 0x00])
+            + current_khz.to_bytes(4, 'little')
+            + len(frequencies_khz).to_bytes(4, 'little')
+            + b''.join(f.to_bytes(4, 'little') for f in padded))
+
+    def test_set_freq(self):
+        """highest frequency not above requested, order is not assumed"""
+        self._usb.xfer_mock.set_return_data([
+            self._com_freq(24000, [5, 1000, 8000, 24000, 200]),
+            bytes([0x80, 0x00, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00]),
+        ])
+        self._stlink.set_swd_freq(4000000)
+        self.assertEqual(
+            [call['command'] for call in self._usb.xfer_mock.get_call_log()],
+            [bytes([0xf2, 0x62, 0x00]),
+             bytes([0xf2, 0x61, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00])])
+        self.assertEqual(self._usb.link_frequency, 1000000)
+
+    def test_set_freq_current(self):
+        """requested frequency is already set"""
+        self._usb.xfer_mock.set_return_data([
+            self._com_freq(1000, [24000, 8000, 1000, 5]),
+        ])
+        self._stlink.set_swd_freq(1000000)
+        self.assertEqual(len(self._usb.xfer_mock.get_call_log()), 1)
+        self.assertEqual(self._usb.link_frequency, 1000000)
+
+    def test_set_freq_too_low(self):
+        """too low frequency"""
+        self._usb.xfer_mock.set_return_data([
+            self._com_freq(24000, [24000, 8000, 1000, 5]),
+        ])
+        with self.assertRaises(swd.stlink.StlinkException):
+            self._stlink.set_swd_freq(1000)
+
+    def test_set_freq_not_set(self):
+        """ST-Link set different frequency"""
+        self._usb.xfer_mock.set_return_data([
+            self._com_freq(24000, [24000, 8000, 1000, 5]),
+            bytes([0x80, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00]),
+        ])
+        with self.assertRaises(swd.stlink.StlinkError):
+            self._stlink.set_swd_freq(8000000)
+
+
+class TestStlinkOutdatedFirmware(unittest.TestCase):
+    """Commands not supported by old firmware"""
+
+    def test_swd_freq(self):
+        """SET_SWD_FREQ requires J20"""
+        stlink, _, _ = _create_stlink((2 << 12) | (19 << 6) | 7)
+        with self.assertRaises(swd.stlink.StlinkOutdatedFirmware):
+            stlink.set_swd_freq(4000000)
+
+    def test_mem16(self):
+        """16 bit memory access requires J26"""
+        stlink, _, _ = _create_stlink((2 << 12) | (25 << 6) | 7)
+        with self.assertRaises(swd.stlink.StlinkOutdatedFirmware):
+            stlink.read_mem16(0x20000000, 2)
+        with self.assertRaises(swd.stlink.StlinkOutdatedFirmware):
+            stlink.write_mem16(0x20000000, b'\x00\x00')
+
+    def test_message(self):
+        """message contains current and required version"""
+        stlink, _, _ = _create_stlink((2 << 12) | (25 << 6) | 7)
+        with self.assertRaises(swd.stlink.StlinkOutdatedFirmware) as context:
+            stlink.read_mem16(0x20000000, 2)
+        self.assertIn('V2J25S7', str(context.exception))
+        self.assertIn('J26', str(context.exception))

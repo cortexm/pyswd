@@ -118,6 +118,54 @@ class TestXferTimeout(unittest.TestCase):
         self.assertEqual(dev.calls, [])
 
 
+class SerialDevMock(PyusbDevMock):
+    """Mock of pyusb device with serial number"""
+
+    def __init__(self, serial_number):
+        super().__init__()
+        self.serial_number = serial_number
+
+
+class TestSerialNumber(unittest.TestCase):
+    """Tests for serial number of device and selecting device"""
+
+    def test_alnum(self):
+        """alphanumeric serial number (V2-1, V3)"""
+        dev = stlink_usb.StlinkUsbV21(
+            SerialDevMock('0672FF485754727567091516'))
+        self.assertEqual(dev.serial_no, '0672FF485754727567091516')
+
+    def test_binary(self):
+        """binary serial number (old V2) is converted to hex"""
+        dev = stlink_usb.StlinkUsbV2(SerialDevMock('\x55\xff\x6b\x06'))
+        self.assertEqual(dev.serial_no, '55FF6B06')
+
+    def test_filter(self):
+        """device is selected by begin or end of serial number"""
+        devices = [
+            stlink_usb.StlinkUsbV21(SerialDevMock('AAAA1111')),
+            stlink_usb.StlinkUsbV21(SerialDevMock('BBBB2222')),
+        ]
+        for part, expected in (
+                ('AAAA1111', 'AAAA1111'), ('AAAA', 'AAAA1111'),
+                ('2222', 'BBBB2222')):
+            with self.subTest(part=part):
+                found = stlink_usb.StlinkUsb._filter_devices(devices, part)
+                self.assertEqual(
+                    [dev.serial_no for dev in found], [expected])
+        self.assertEqual(
+            stlink_usb.StlinkUsb._filter_devices(devices, 'A111'), [])
+
+    def test_more_devices(self):
+        """exception lists serial numbers of all found devices"""
+        devices = [
+            stlink_usb.StlinkUsbV21(SerialDevMock('AAAA1111')),
+            stlink_usb.StlinkUsbV21(SerialDevMock('BBBB2222')),
+        ]
+        err = stlink_usb.MoreDevicesException(devices)
+        self.assertEqual(err.serial_numbers, ['AAAA1111', 'BBBB2222'])
+
+
 class TestDrain(unittest.TestCase):
     """Tests for StlinkUsbBase.drain()"""
 

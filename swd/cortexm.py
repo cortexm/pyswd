@@ -74,9 +74,22 @@ class CortexM():
             return self._swd.get_reg(reg)
         else:
             self._swd.set_mem32(self.DCRSR_REG, reg)
-            while (self._swd.get_mem32(self.DHCSR_REG) & self.DHCSR_STATUS_REGRDY_BIT) == 0:
-                time.sleep(0.05)
+            self._wait_for_regrdy()
             return self._swd.get_mem32(self.DCRDR_REG)
+
+    def _wait_for_regrdy(self, timeout=0.5):
+        """Wait for finished register transfer through DCRSR
+
+        REGRDY is never set when core is not halted
+        """
+        deadline = time.monotonic() + timeout
+        while not (
+                self._swd.get_mem32(self.DHCSR_REG)
+                & self.DHCSR_STATUS_REGRDY_BIT):
+            if time.monotonic() > deadline:
+                raise CortexMException(
+                    "Register transfer timeout (is core halted?)")
+            time.sleep(0.001)
 
     def set_reg(self, reg, data):
         """Read register"""
@@ -86,8 +99,7 @@ class CortexM():
         else:
             self._swd.set_mem32(self.DCRDR_REG, data)
             self._swd.set_mem32(self.DCRSR_REG, reg | self.DCRSR_REGWnR_BIT)
-            while (self._swd.get_mem32(self.DHCSR_REG) & self.DHCSR_STATUS_REGRDY_BIT) == 0:
-                time.sleep(0.05)
+            self._wait_for_regrdy()
 
     def get_reg_all(self):
         """Read all registers"""

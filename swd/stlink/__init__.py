@@ -166,7 +166,7 @@ class Stlink:
         elif self._com.usb.dev_name == 'V2-1':
             version['M'] = ver & 0x003f
         if version['V'] == 3:
-            major, swim, jtag, bridge, msc, _, _ = self._com.get_version_ex()
+            major, swim, jtag, msc, bridge, _, _ = self._com.get_version_ex()
             version = {
                 'V': major,
                 'S': swim,
@@ -235,16 +235,17 @@ class Stlink:
         if current_freq_khz == req_freq_khz:
             self._com.usb.set_link_frequency(current_freq_khz * 1000)
             return
-        for freq_khz in frequencies_khz:
-            if req_freq_khz >= freq_khz:
-                status, set_freq_khz = self._com.set_com_freq(freq_khz, com)
-                _check_status(status)
-                if freq_khz != set_freq_khz:
-                    raise StlinkError("Error setting frequency.")
-                self._com.usb.set_link_frequency(set_freq_khz * 1000)
-                break
-        else:
+        # highest supported frequency not above requested one,
+        # order of frequencies from ST-Link is not assumed
+        usable_khz = [f for f in frequencies_khz if f <= req_freq_khz]
+        if not usable_khz:
             raise StlinkException("Requested SWD frequency is too low")
+        freq_khz = max(usable_khz)
+        status, set_freq_khz = self._com.set_com_freq(freq_khz, com)
+        _check_status(status)
+        if freq_khz != set_freq_khz:
+            raise StlinkError("Error setting frequency.")
+        self._com.usb.set_link_frequency(set_freq_khz * 1000)
 
     def assert_nrst(self):
         """Drive NRST pin of target low (hold target in reset)"""
@@ -442,7 +443,7 @@ class Stlink:
             bytes of read data
         """
         if self._version.major <= 2 and self._version.jtag < 26:
-            raise StlinkException(self._version.str, "J26")
+            raise StlinkOutdatedFirmware(self._version.str, "J26")
         _check_alignment(2, address=address, size=size)
         if size > self.maximum_32bit_data:
             raise StlinkException(
@@ -464,7 +465,7 @@ class Stlink:
             data: bytes or bytes-like object to write into memory
         """
         if self._version.major <= 2 and self._version.jtag < 26:
-            raise StlinkException(self._version.str, "J26")
+            raise StlinkOutdatedFirmware(self._version.str, "J26")
         _check_alignment(2, address=address, size=len(data))
         if len(data) > self.maximum_32bit_data:
             raise StlinkException(

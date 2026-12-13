@@ -5,6 +5,74 @@ import unittest
 import swd._app
 
 
+class TestConvertNumeric(unittest.TestCase):
+    """Tests for convert_numeric()"""
+
+    def test_formats(self):
+        """decimal, hex, octal, binary"""
+        for num in ('42', '0x2a', '0X2A', '0o52', '0b101010'):
+            with self.subTest(num=num):
+                self.assertEqual(swd._app.convert_numeric(num), 42)
+
+    def test_units(self):
+        """K, M, G suffix (any case)"""
+        self.assertEqual(swd._app.convert_numeric('32K'), 32 * 1024)
+        self.assertEqual(swd._app.convert_numeric('4k'), 4096)
+        self.assertEqual(swd._app.convert_numeric('1M'), 1024 * 1024)
+        self.assertEqual(swd._app.convert_numeric('0x2K'), 2048)
+        self.assertEqual(swd._app.convert_numeric('1G'), 1024 ** 3)
+
+    def test_empty(self):
+        """empty string is zero"""
+        self.assertEqual(swd._app.convert_numeric(''), 0)
+
+    def test_max_bits(self):
+        """number must fit into max_bits"""
+        self.assertEqual(swd._app.convert_numeric('0xff', 8), 0xff)
+        self.assertEqual(
+            swd._app.convert_numeric('0xffffffff'), 0xffffffff)
+        with self.assertRaises(swd._app.PyswdException):
+            swd._app.convert_numeric('0x100', 8)
+        with self.assertRaises(swd._app.PyswdException):
+            swd._app.convert_numeric('4G')
+
+    def test_wrong_format(self):
+        """wrong format raises PyswdException"""
+        for num in ('0xZZ', 'abc', '1.5', 'K', '12X'):
+            with self.subTest(num=num):
+                with self.assertRaises(swd._app.PyswdException):
+                    swd._app.convert_numeric(num)
+
+    def test_negative(self):
+        """negative number raises PyswdException"""
+        with self.assertRaises(swd._app.PyswdException):
+            swd._app.convert_numeric('-1')
+
+
+class TestHexLines(unittest.TestCase):
+    """Tests for hex_line8/16/32() and ascii_line()"""
+
+    def test_hex_line8(self):
+        """8 bit values, padded to full line"""
+        self.assertEqual(swd._app.hex_line8(b'\x01\xab'), '01 ab'.ljust(47))
+        self.assertEqual(len(swd._app.hex_line8(bytes(16))), 47)
+
+    def test_hex_line16(self):
+        """16 bit little endian values"""
+        self.assertEqual(
+            swd._app.hex_line16(b'\x34\x12\x78\x56'), '1234 5678'.ljust(39))
+
+    def test_hex_line32(self):
+        """32 bit little endian values"""
+        self.assertEqual(
+            swd._app.hex_line32(b'\x78\x56\x34\x12'), '12345678'.ljust(35))
+        self.assertEqual(len(swd._app.hex_line32(bytes(16))), 35)
+
+    def test_ascii_line(self):
+        """printable characters, others as dot"""
+        self.assertEqual(swd._app.ascii_line(b'Ab \x00\x7f\xff~'), 'Ab ...~')
+
+
 class TestSplitLines(unittest.TestCase):
     """Tests for split_lines()"""
 
