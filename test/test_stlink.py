@@ -42,11 +42,16 @@ class ComMock():
 
     def __init__(self):
         self.xfer_mock = FncMock()
+        self.link_frequency = None
 
     @property
     def dev_name(self):
         """Mock device name"""
         return 'V2'
+
+    def set_link_frequency(self, frequency):
+        """Mock set_link_frequency"""
+        self.link_frequency = frequency
 
     def xfer(self, command, data=None, rx_length=0, tout=200):
         """Mock xfer"""
@@ -622,3 +627,80 @@ class TestStlinkWriteMem32(_TestStlink):
         self.assertEqual(
             str(context.exception),
             'Size is not aligned to 4 Bytes')
+
+
+class TestStlinkNrst(_TestStlink):
+    """Tests for driving NRST pin"""
+
+    def _check_nrst(self, fnc, level):
+        self._usb.xfer_mock.set_return_data([bytes([0x80, 0x00])])
+        fnc()
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [{
+            'command': bytes([0xf2, 0x3c, level]),
+            'data': None, 'rx_length': 2, 'tout': 200}])
+
+    def test_assert(self):
+        """test assert_nrst()"""
+        self._check_nrst(self._stlink.assert_nrst, 0x00)
+
+    def test_release(self):
+        """test release_nrst()"""
+        self._check_nrst(self._stlink.release_nrst, 0x01)
+
+    def test_pulse(self):
+        """test pulse_nrst()"""
+        self._check_nrst(self._stlink.pulse_nrst, 0x02)
+
+    def test_error(self):
+        """test error status"""
+        self._usb.xfer_mock.set_return_data([bytes([0x08, 0x00])])
+        with self.assertRaises(swd.stlink.StlinkException):
+            self._stlink.assert_nrst()
+
+
+class TestStlinkConnectUnderReset(unittest.TestCase):
+    """Tests for Stlink(connect_under_reset=True)"""
+
+    def test_nrst_before_enter(self):
+        """NRST is asserted before entering SWD debug mode"""
+        usb = ComMock()
+        usb.xfer_mock.set_return_data([
+            bytes([0x28, 0xc7, 0x83, 0x04, 0x48, 0x37]),
+            bytes([0x02, 0x00]),
+            None,
+            bytes([0x80, 0x00]),
+            bytes([0x80, 0x00]),
+        ])
+        swd.stlink.Stlink(usb=usb, connect_under_reset=True)
+        commands = [c['command'] for c in usb.xfer_mock.get_call_log()]
+        self.assertEqual(commands[-2:], [
+            bytes([0xf2, 0x3c, 0x00]),
+            bytes([0xf2, 0x30, 0xa3]),
+        ])
+
+
+class TestStlinkSwdFreq(_TestStlink):
+    """Tests for set_swd_freq() on ST-Link/V2"""
+
+    def _set_freq(self, frequency):
+        self._usb.xfer_mock.set_return_data([bytes([0x80, 0x00])])
+        self._stlink.set_swd_freq(frequency)
+        return self._usb.xfer_mock.get_call_log()
+
+    def test_exact(self):
+        """exact frequency from table"""
+        self.assertEqual(self._set_freq(4000000)[0]['command'], bytes([
+            0xf2, 0x43, 0x00, 0x00]))
+        self.assertEqual(self._usb.link_frequency, 4000000)
+
+    def test_lower(self):
+        """frequency is rounded down"""
+        self.assertEqual(self._set_freq(20000)[0]['command'], bytes([
+            0xf2, 0x43, 0x09, 0x01]))
+        self.assertEqual(self._usb.link_frequency, 15000)
+
+    def test_too_low(self):
+        """too low frequency raises, link frequency is not changed"""
+        with self.assertRaises(swd.stlink.StlinkException):
+            self._stlink.set_swd_freq(1000)
+        self.assertIsNone(self._usb.link_frequency)

@@ -98,6 +98,27 @@ class StlinkUsbBase:
             raise StlinkUsbException("USB Error: %s" % err)
         return data
 
+    def drain(self, timeout=10, max_size=65536):
+        """Read and discard data waiting in USB IN pipe
+
+        Response of interrupted previous session can stay in the pipe,
+        then every next response would be shifted.
+
+        Arguments:
+            timeout: waiting time for data in ms
+            max_size: maximum number of bytes to discard
+
+        Return:
+            number of discarded bytes
+        """
+        size = 0
+        while size < max_size:
+            try:
+                size += len(self._dev.read(self.PIPE_IN, 8192, timeout))
+            except _usb.USBError:
+                break
+        return size
+
     def __del__(self):
         if self._dev is not None:
             self._dev.finalize()
@@ -170,6 +191,39 @@ class StlinkUsb:
     """ST-Link communication class"""
     STLINK_MAXIMUM_TRANSFER_SIZE = 6144
     _STLINK_CMD_SIZE = 16
+
+    # Transfer timeout is computed from transfer size and SWD frequency.
+    # Minimal timeout of one transfer in ms, this is reserve for USB latency
+    # on busy bus (USB hubs, more devices), not a limit for target operation
+    TIMEOUT_MIN_MS = 1000
+    # USB transfer time per byte in ms (full speed USB with big reserve)
+    USB_MS_PER_BYTE = 1 / 500
+    # SWD bits for one command itself (connect sequences, retries, ...)
+    LINK_BITS_PER_COMMAND = 4096
+    # SWD bits per transferred byte, one SWD transaction has about 50 bits
+    # and transfers 4 bytes in 32 bit access (8 bit transfers are short,
+    # they are covered by LINK_BITS_PER_COMMAND), with reserve for retries
+    LINK_BITS_PER_BYTE = 32
+    # lowest SWD frequency, used when current frequency is not known
+    LINK_FREQUENCY_MIN = 5000
+
+    @classmethod
+    def transfer_timeout(cls, size, link_frequency=None):
+        """Compute timeout for one transfer
+
+        Arguments:
+            size: number of bytes transferred (sent and received data)
+            link_frequency: SWD frequency in Hz, None if not known
+
+        Return:
+            timeout in ms
+        """
+        if not link_frequency:
+            link_frequency = cls.LINK_FREQUENCY_MIN
+        link_bits = cls.LINK_BITS_PER_COMMAND + size * cls.LINK_BITS_PER_BYTE
+        timeout = cls.TIMEOUT_MIN_MS + size * cls.USB_MS_PER_BYTE
+        timeout += link_bits * 1000 / link_frequency
+        return int(timeout) + 1
     _COM_CLASSES = [
         StlinkUsbV2,
         StlinkUsbV21M,
@@ -215,6 +269,7 @@ class StlinkUsb:
     def __init__(self, serial_no='', debug=0):
         self._dev = None
         self._debug = debug
+        self._link_frequency = None
         devices = StlinkUsb._find_all_devices()
         if serial_no:
             devices = StlinkUsb._filter_devices(devices, serial_no)
@@ -223,13 +278,25 @@ class StlinkUsb:
         if len(devices) > 1:
             raise MoreDevicesException(devices)
         self._dev = devices[0]
+        drained = self._dev.drain()
+        if drained:
+            self.print_debug(
+                f"discarded {drained} bytes from previous session", level=1)
 
     @property
     def dev_name(self):
         """property with device name"""
         return self._dev.DEV_NAME
 
-    def xfer(self, command, data=None, rx_length=0, timeout=200):
+    def set_link_frequency(self, frequency):
+        """Set current SWD frequency, it is used to compute timeouts
+
+        Arguments:
+            frequency: SWD frequency in Hz
+        """
+        self._link_frequency = frequency
+
+    def xfer(self, command, data=None, rx_length=0, timeout=None):
         """Transfer command between ST-Link
 
         Arguments:
@@ -237,7 +304,8 @@ class StlinkUsb:
             data: bytes which will be sent after command
             rx_length: number of expected data to receive after command
                 and data transfer
-            timeout: maximum waiting time for received data in ms
+            timeout: maximum waiting time in ms, None to compute it
+                from transfer size and SWD frequency
 
         Return:
             received data
@@ -252,18 +320,21 @@ class StlinkUsb:
             raise StlinkUsbError(
                 "Error too many Bytes in command (maximum is %d Bytes)"
                 % self._STLINK_CMD_SIZE)
+        if data and not isinstance(data, bytes):
+            raise StlinkUsbError("data are not type of bytes")
+        if timeout is None:
+            timeout = self.transfer_timeout(
+                len(data or b'') + rx_length, self._link_frequency)
         # pad to _STLINK_CMD_SIZE
         command += b'\x00' * (self._STLINK_CMD_SIZE - len(command))
         self.print_debug_data("USB:WR", command, level=4)
         self._dev.write(command, timeout)
         if data:
-            if not isinstance(data, bytes):
-                raise StlinkUsbError("data are not type of bytes")
             self.print_debug_data("USB:WR", data, level=4)
             self._dev.write(data, timeout)
         if rx_length:
             # minimum read length is 2 bytes
-            data = self._dev.read(max(2, rx_length))
+            data = self._dev.read(max(2, rx_length), timeout)
             self.print_debug_data("USB:RD", data, level=4)
             if len(data) != rx_length:
                 data = data[:rx_length]

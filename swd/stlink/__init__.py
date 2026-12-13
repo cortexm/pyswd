@@ -108,7 +108,19 @@ class Stlink:
             serial_no='',
             debug=0,
             usb=None,
-            com=None):
+            com=None,
+            connect_under_reset=False):
+        """Stlink constructor
+
+        Arguments:
+            swd_frequency: SWD frequency in Hz (None: keep current)
+            serial_no: serial number or its begin or end
+            debug: debug level
+            usb: USB communication instance (for testing)
+            com: StlinkCom instance (for testing)
+            connect_under_reset: assert NRST before connecting to target,
+                NRST stays asserted until release_nrst() is called
+        """
         self._debug = debug
         if not usb:
             usb = _usb.StlinkUsb(serial_no, debug=debug)
@@ -119,6 +131,8 @@ class Stlink:
         self._leave_state()
         if swd_frequency:
             self.set_swd_freq(swd_frequency)
+        if connect_under_reset:
+            self.assert_nrst()
         status = self._com.enter_debug_swd()
         _check_status(status)
 
@@ -207,6 +221,7 @@ class Stlink:
             if swd_frequency >= freq:
                 status = self._com.set_swd_freq(freq_id)
                 _check_status(status)
+                self._com.usb.set_link_frequency(freq)
                 break
         else:
             raise StlinkException("Selected SWD frequency is too low")
@@ -218,6 +233,7 @@ class Stlink:
         status, current_freq_khz, frequencies_khz = self._com.get_com_freq(com)
         _check_status(status)
         if current_freq_khz == req_freq_khz:
+            self._com.usb.set_link_frequency(current_freq_khz * 1000)
             return
         for freq_khz in frequencies_khz:
             if req_freq_khz >= freq_khz:
@@ -225,9 +241,25 @@ class Stlink:
                 _check_status(status)
                 if freq_khz != set_freq_khz:
                     raise StlinkError("Error setting frequency.")
+                self._com.usb.set_link_frequency(set_freq_khz * 1000)
                 break
         else:
             raise StlinkException("Requested SWD frequency is too low")
+
+    def assert_nrst(self):
+        """Drive NRST pin of target low (hold target in reset)"""
+        status = self._com.drive_nrst(self._com.CMD.DEBUG.APIV2.NRST.LOW)
+        _check_status(status)
+
+    def release_nrst(self):
+        """Release NRST pin of target (drive high)"""
+        status = self._com.drive_nrst(self._com.CMD.DEBUG.APIV2.NRST.HIGH)
+        _check_status(status)
+
+    def pulse_nrst(self):
+        """Generate pulse on NRST pin of target"""
+        status = self._com.drive_nrst(self._com.CMD.DEBUG.APIV2.NRST.PULSE)
+        _check_status(status)
 
     def get_idcode(self):
         """Get core ID from MCU

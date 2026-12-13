@@ -111,6 +111,31 @@ class CortexM():
         self._swd.set_mem32(CortexM.AIRCR_REG, CortexM.AIRCR_SYSRESETREQ)
         # self._swd.get_mem32(CortexM.AIRCR_REG)
 
+    def hw_reset(self):
+        """Reset with NRST pin, core runs after reset"""
+        self._swd.assert_nrst()
+        self._swd.set_mem32(CortexM.DEMCR_REG, CortexM.DEMCR_RUN_AFTER_RESET)
+        self._swd.release_nrst()
+
+    def hw_reset_halt(self, timeout=1.0):
+        """Reset with NRST pin and halt core on reset vector
+
+        Debug registers are accessible while NRST is asserted, so this works
+        also when firmware is sleeping or it disables SWD pins.
+
+        Arguments:
+            timeout: maximum time in seconds to wait for halted core
+        """
+        self._swd.assert_nrst()
+        self._swd.set_mem32(CortexM.DHCSR_REG, CortexM.DHCSR_HALT)
+        self._swd.set_mem32(CortexM.DEMCR_REG, CortexM.DEMCR_HALT_AFTER_RESET)
+        self._swd.release_nrst()
+        deadline = time.monotonic() + timeout
+        while not self.is_halted():
+            if time.monotonic() > deadline:
+                raise CortexMException("Core is not halted after reset")
+            time.sleep(0.01)
+
     def halt(self):
         """Halt"""
         self._swd.set_mem32(CortexM.DHCSR_REG, CortexM.DHCSR_HALT)

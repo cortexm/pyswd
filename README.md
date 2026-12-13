@@ -52,16 +52,33 @@ make uninstall
 ## Python SWD module documentation
 
 ### swd.Swd:
-`swd.Swd(swd_frequency=4000000, logger=None, serial_no='')`
+`swd.Swd(swd_frequency=4000000, serial_no='', debug=0, connect_under_reset=False)`
 
 #### Arguments:
-- swd_frequency: SWD communication frequency
-- logger: logging interface (optional)
+- swd_frequency: SWD communication frequency (None keeps debugger setting)
 - serial_no: serial number of connected USB ST-Link debugger (optional). Serial number can be also part from begin or end, if more devices are detected then it stops with error
+- debug: debug level (optional)
+- connect_under_reset: assert NRST pin before connecting (optional). Use it when firmware sleeps or disables SWD pins. NRST stays asserted until `release_nrst()` or `CortexM.hw_reset_halt()` is called
 
 ```Python
 >>> import swd
 >>> dev = swd.Swd()
+```
+
+Connect to sleeping target and halt it on reset vector:
+```Python
+>>> dev = swd.Swd(connect_under_reset=True)
+>>> cm = swd.CortexM(dev)
+>>> cm.hw_reset_halt()
+```
+
+### NRST pin
+`assert_nrst()`, `release_nrst()`, `pulse_nrst()`
+
+NRST pin of target must be connected to ST-Link.
+
+```Python
+>>> dev.pulse_nrst()
 ```
 
 ### ST-Link version
@@ -319,6 +336,15 @@ On CortexM platform this will work only if program is halted
 >>> cm.reset_halt()
 ```
 
+### Reset with NRST pin
+`hw_reset()`, `hw_reset_halt(timeout=1.0)`
+
+Reset by NRST pin, optionally halt core on reset vector. Debug registers are written while NRST is asserted, so this works also when firmware sleeps or disables SWD pins.
+
+```Python
+>>> cm.hw_reset_halt()
+```
+
 ### Halt core
 `halt()`
 
@@ -387,7 +413,7 @@ $ pyswd --help
 ```
 ### Usage:
 ```
-pyswd [-h] [-V] [-q] [-d] [-i] [-v] [-f FREQ] [action [action ...]]
+pyswd [-h] [-V] [-q] [-d] [-i] [-v] [-f FREQ] [-s SERIAL] [-R] [action [action ...]]
 ```
 ### positional arguments:
 ```
@@ -404,6 +430,9 @@ action                actions will be processed sequentially
 -f FREQ, --freq FREQ  set SWD frequency (default: 4000000 Hz)
 -s SERIAL, --serial SERIAL
                         select ST-Link by serial number (enough is part of serial number: begin or end
+-R, --connect-under-reset
+                      connect with NRST asserted and halt core on reset vector
+                      (for sleeping target or firmware which disables SWD)
 ```
 ### List of available actions:
 ```
@@ -424,6 +453,7 @@ action                actions will be processed sequentially
   reg:{reg}:{data}          set core register
 
   reset[:halt]              reset core or halt after reset
+  reset:hw[:halt]           reset with NRST pin or halt after reset
   run[:nodebug]             run core
   step[:{n}]                step core (n-times)
   halt                      halt core
@@ -431,6 +461,17 @@ action                actions will be processed sequentially
   sleep:{seconds}           sleep (float) - insert delay between commands
 ```
 (numerical values can be in different formats, like: 42, 0x2a, 0o52, 0b101010, 32K, 1M, ..)
+
+## Tests
+Unit tests don't need any hardware:
+```
+python -m unittest discover -v
+```
+
+Integration tests in `test/hw` need ST-Link with connected MCU, without `PYSWD_HW_TEST=1` they are skipped. Tests write only into RAM and core registers, never into FLASH or option bytes. Target is configured by environment variables, see `test/hw/_hw.py`.
+```
+PYSWD_HW_TEST=1 python -m unittest discover -s test/hw -t . -v
+```
 
 ## License
 Whole project is under MIT license

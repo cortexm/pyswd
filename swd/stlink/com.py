@@ -69,7 +69,7 @@ class StlinkCom:
                 READ_ALL_REGS = 0x3a  # get_reg_all()
                 GET_LAST_RW_STATE = 0x3b  # _get_last_rw_state()
                 GET_LAST_RW_STATE_EX = 0x3e  # V2J15  # _get_last_rw_state_ex()
-                DRIVE_NRST = 0x3c
+                DRIVE_NRST = 0x3c  # drive_nrst()
                 START_TRACE_RX = 0x40
                 STOP_TRACE_RX = 0x41
                 GET_TRACE_NB = 0x42
@@ -309,6 +309,24 @@ class StlinkCom:
             self.CMD.DEBUG.COMMAND,
             self.CMD.DEBUG.APIV2.ENTER,
             self.CMD.DEBUG.ENTERDEBUG.SWD)
+        res = self._usb.xfer(cmd, rx_length=2)
+        status, = _struct.unpack('<H', res)
+        return status
+
+    def drive_nrst(self, level):
+        """Drive NRST pin of target
+
+        Arguments:
+            level: CMD.DEBUG.APIV2.NRST.LOW, HIGH or PULSE
+
+        Returns:
+            status: command status
+        """
+        cmd = _struct.pack(
+            '<BBB',
+            self.CMD.DEBUG.COMMAND,
+            self.CMD.DEBUG.APIV2.DRIVE_NRST,
+            level)
         res = self._usb.xfer(cmd, rx_length=2)
         status, = _struct.unpack('<H', res)
         return status

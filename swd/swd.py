@@ -12,14 +12,27 @@ class Swd():
 
     def __init__(
             self, swd_frequency=DEFAULT_SWD_FREQUENCY, driver=None,
-            serial_no='', debug=0):
+            serial_no='', debug=0, connect_under_reset=False):
+        """Swd constructor
+
+        Arguments:
+            swd_frequency: SWD frequency in Hz (None: keep debugger setting)
+            driver: SWD driver instance (default is Stlink)
+            serial_no: serial number of debugger or its begin or end
+            debug: debug level
+            connect_under_reset: assert NRST before connecting to target,
+                use it when target is sleeping or SWD pins are disabled
+                by firmware; NRST stays asserted until release_nrst()
+                (or CortexM.hw_reset_halt()) is called
+        """
         self._debug = debug
         if driver is None:
             # default SWD driver is Stlink
             driver = _Stlink(
                 swd_frequency=swd_frequency,
                 serial_no=serial_no,
-                debug=debug)
+                debug=debug,
+                connect_under_reset=connect_under_reset)
         self._drv = driver
 
     def get_version(self):
@@ -45,6 +58,18 @@ class Swd():
             32 bit number
         """
         return self._drv.get_idcode()
+
+    def assert_nrst(self):
+        """Drive NRST pin of target low (hold target in reset)"""
+        self._drv.assert_nrst()
+
+    def release_nrst(self):
+        """Release NRST pin of target"""
+        self._drv.release_nrst()
+
+    def pulse_nrst(self):
+        """Generate pulse on NRST pin of target"""
+        self._drv.pulse_nrst()
 
     @property
     def default_ap(self):

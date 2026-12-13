@@ -44,6 +44,7 @@ list of available actions:
   sleep:{seconds}           sleep (float) - insert delay between commands
 
   reset[:halt]              reset core or halt after reset
+  reset:hw[:halt]           reset with NRST pin or halt after reset
   run[:nodebug]             run core
   step[:{n}]                step core (n-times)
   halt                      halt core
@@ -89,6 +90,10 @@ def _configure_argparse():
     parser.add_argument(
         "-s", "--serial", type=str, default='',
         help="select ST-Link by serial number")
+    parser.add_argument(
+        "-R", "--connect-under-reset", action="store_true",
+        help="connect with NRST asserted and halt core on reset vector\n"
+        "(for sleeping target or firmware which disables SWD)")
     parser.add_argument(
         'action', nargs='*',
         help='actions will be processed sequentially')
@@ -189,6 +194,7 @@ class Application:
         self._actions = args.action
         self._swd_frequency = args.freq
         self._serial_no = args.serial
+        self._connect_under_reset = args.connect_under_reset
 
     def print_info(self, msg, level=1, prefix="I: "):
         """Print info string"""
@@ -382,10 +388,14 @@ class Application:
 
     def action_reset(self, params):
         """Reset MCU"""
-        if not params:
+        if params == []:
             self._cortexm.reset()
-        elif params[0] == 'halt':
+        elif params == ['halt']:
             self._cortexm.reset_halt()
+        elif params == ['hw']:
+            self._cortexm.hw_reset()
+        elif params == ['hw', 'halt']:
+            self._cortexm.hw_reset_halt()
         else:
             raise PyswdException("Wrong parameter")
         time.sleep(.05)
@@ -443,13 +453,17 @@ class Application:
             self._swd = swd.Swd(
                 swd_frequency=self._swd_frequency,
                 serial_no=self._serial_no,
-                debug=self._debug)
+                debug=self._debug,
+                connect_under_reset=self._connect_under_reset)
             self.print_info(self._swd.get_version(), level=2)
             idcode = self._swd.get_idcode()
             if idcode == 0:
                 raise PyswdException(
                     "No IDCODE, probably MCU is not connected")
             self._cortexm = swd.CortexM(self._swd)
+            if self._connect_under_reset:
+                self._cortexm.hw_reset_halt()
+                self.print_info("Connected under reset.", level=2)
             was_halted = self._cortexm.is_halted()
             if was_halted:
                 self.print_info("Core is halted.")
