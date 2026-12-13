@@ -81,44 +81,50 @@ class DrvMock():
     def maximum_32bit_data(self):
         return self._STLINK_MAXIMUM_TRANSFER_SIZE
 
-    def read_mem8(self, address, size):
+    def read_mem8(self, address, size, **kwargs):
         """Mock read_mem8"""
         return self.read_mem8_mock.fnc(
             address=address,
-            size=size)
+            size=size,
+            **kwargs)
 
-    def write_mem8(self, address, data):
+    def write_mem8(self, address, data, **kwargs):
         """Mock write_mem8"""
         _check_bytes(data)
         return self.write_mem8_mock.fnc(
             address=address,
-            data=data)
+            data=data,
+            **kwargs)
 
-    def read_mem16(self, address, size):
+    def read_mem16(self, address, size, **kwargs):
         """Mock read_mem16"""
         return self.read_mem16_mock.fnc(
             address=address,
-            size=size)
+            size=size,
+            **kwargs)
 
-    def write_mem16(self, address, data):
+    def write_mem16(self, address, data, **kwargs):
         """Mock write_mem16"""
         _check_bytes(data)
         return self.write_mem16_mock.fnc(
             address=address,
-            data=data)
+            data=data,
+            **kwargs)
 
-    def read_mem32(self, address, size):
+    def read_mem32(self, address, size, **kwargs):
         """Mock read_mem32"""
         return self.read_mem32_mock.fnc(
             address=address,
-            size=size)
+            size=size,
+            **kwargs)
 
-    def write_mem32(self, address, data):
+    def write_mem32(self, address, data, **kwargs):
         """Mock write_mem32"""
         _check_bytes(data)
         return self.write_mem32_mock.fnc(
             address=address,
-            data=data)
+            data=data,
+            **kwargs)
 
 
 class _TestSwd(unittest.TestCase):
@@ -632,6 +638,46 @@ class TestReadMemAccess(_TestSwd):
             {'address': 0x20000404, 'size': 1024},
         ])
         self.assertEqual(ret_data, data)
+
+
+class TestApArgument(_TestSwd):
+    """Tests for passing ap argument to driver"""
+
+    def test_read(self):
+        """Read functions pass ap to driver"""
+        self._drv.read_mem8_mock.set_return_data([b'\x01'])
+        self._drv.read_mem16_mock.set_return_data([b'\x01\x02'])
+        self._drv.read_mem32_mock.set_return_data([b'\x01\x02\x03\x04'])
+        self._swd.read_mem8(0x20000001, 1, ap=1)
+        self._swd.read_mem16(0x20000002, 2, ap=1)
+        self._swd.read_mem32(0x20000004, 4, ap=1)
+        self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
+            {'address': 0x20000001, 'size': 1, 'ap': 1}])
+        self.assertEqual(self._drv.read_mem16_mock.get_call_log(), [
+            {'address': 0x20000002, 'size': 2, 'ap': 1}])
+        self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
+            {'address': 0x20000004, 'size': 4, 'ap': 1}])
+
+    def test_write(self):
+        """Write functions pass ap to driver"""
+        self._swd.write_mem8(0x20000001, b'\x01', ap=1)
+        self._swd.write_mem16(0x20000002, b'\x01\x02', ap=1)
+        self._swd.write_mem32(0x20000004, b'\x01\x02\x03\x04', ap=1)
+        self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
+            {'address': 0x20000001, 'data': b'\x01', 'ap': 1}])
+        self.assertEqual(self._drv.write_mem16_mock.get_call_log(), [
+            {'address': 0x20000002, 'data': b'\x01\x02', 'ap': 1}])
+        self.assertEqual(self._drv.write_mem32_mock.get_call_log(), [
+            {'address': 0x20000004, 'data': b'\x01\x02\x03\x04', 'ap': 1}])
+
+    def test_fill(self):
+        """Fill functions pass ap to driver"""
+        self._swd.fill_mem(0x20000001, b'\x05', 7, ap=1)
+        self._swd.fill_mem16(0x20000010, b'\x06', 2, ap=1)
+        self.assertEqual(self._drv.write_mem8_mock.get_call_log(), [
+            {'address': 0x20000001, 'data': b'\x05' * 7, 'ap': 1}])
+        self.assertEqual(self._drv.write_mem16_mock.get_call_log(), [
+            {'address': 0x20000010, 'data': b'\x06' * 2, 'ap': 1}])
 
 
 class TestWriteMem(_TestSwd):

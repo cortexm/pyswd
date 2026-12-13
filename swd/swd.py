@@ -143,7 +143,7 @@ class Swd():
         return 0
 
     @staticmethod
-    def _iter_chunks(read_fnc, chunk_size_max, address, size):
+    def _iter_chunks(read_fnc, chunk_size_max, address, size, **kwargs):
         """Read memory in chunks with selected driver read function
 
         Arguments:
@@ -151,13 +151,14 @@ class Swd():
             chunk_size_max: maximum size of one chunk
             address: address in memory
             size: number of bytes to read
+            **kwargs: passed to driver read function (e.g. ap)
 
         Return:
             iterator of bytes chunks
         """
         while size:
             chunk_size = min(size, chunk_size_max)
-            yield read_fnc(address, chunk_size)
+            yield read_fnc(address, chunk_size, **kwargs)
             address += chunk_size
             size -= chunk_size
 
@@ -240,7 +241,7 @@ class Swd():
             self._drv.write_mem8(address, chunk, **kwargs)
             return
 
-    def fill_mem(self, address, pattern, size):
+    def fill_mem(self, address, pattern, size, **kwargs):
         """Fill memory with pattern
 
         Automatically use 8 and 32 bit access write which depends on alignment
@@ -259,16 +260,18 @@ class Swd():
             if address % 4 or (chunk_size < self._drv.maximum_8bit_data and chunk_size % 4):
                 if chunk_size > self._drv.maximum_8bit_data:
                     chunk_size = min(chunk_size, self._drv.maximum_8bit_data - (address % 4))
-                self._drv.write_mem8(address, data[index:index + chunk_size])
+                self._drv.write_mem8(
+                    address, data[index:index + chunk_size], **kwargs)
             else:
                 chunk_size = min(chunk_size, self._drv.maximum_32bit_data)
                 chunk_size -= chunk_size % 4
-                self._drv.write_mem32(address, data[index:index + chunk_size])
+                self._drv.write_mem32(
+                    address, data[index:index + chunk_size], **kwargs)
             index = (index + chunk_size) % len(pattern)
             address += chunk_size
             size -= chunk_size
 
-    def read_mem8(self, address, size):
+    def read_mem8(self, address, size, **kwargs):
         """Read memory with 8 bit access
 
         Arguments:
@@ -279,9 +282,10 @@ class Swd():
             bytes of read data
         """
         return b''.join(self._iter_chunks(
-            self._drv.read_mem8, self._drv.maximum_8bit_data, address, size))
+            self._drv.read_mem8, self._drv.maximum_8bit_data,
+            address, size, **kwargs))
 
-    def write_mem8(self, address, data):
+    def write_mem8(self, address, data, **kwargs):
         """Write memory with 8 bit access
 
         Arguments:
@@ -294,10 +298,10 @@ class Swd():
                 _itertools.islice(data, 0, self._drv.maximum_8bit_data))
             if not chunk:
                 return
-            self._drv.write_mem8(address, chunk)
+            self._drv.write_mem8(address, chunk, **kwargs)
             address += len(chunk)
 
-    def fill_mem8(self, address, pattern, size):
+    def fill_mem8(self, address, pattern, size, **kwargs):
         """Fill memory with pattern using 8 bit access
 
         Arguments:
@@ -310,12 +314,13 @@ class Swd():
         data = pattern * ((min(size, self._drv.maximum_8bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_8bit_data)
-            self._drv.write_mem8(address, data[index:index + chunk_size])
+            self._drv.write_mem8(
+                address, data[index:index + chunk_size], **kwargs)
             index = (index + chunk_size) % len(pattern)
             address += chunk_size
             size -= chunk_size
 
-    def read_mem16(self, address, size):
+    def read_mem16(self, address, size, **kwargs):
         """Read memory with 16 bit access
 
         Arguments:
@@ -326,9 +331,10 @@ class Swd():
             bytes of read data
         """
         return b''.join(self._iter_chunks(
-            self._drv.read_mem16, self._drv.maximum_16bit_data, address, size))
+            self._drv.read_mem16, self._drv.maximum_16bit_data,
+            address, size, **kwargs))
 
-    def write_mem16(self, address, data):
+    def write_mem16(self, address, data, **kwargs):
         """Write memory with 16 bit access
 
         Arguments:
@@ -341,10 +347,10 @@ class Swd():
                 _itertools.islice(data, 0, self._drv.maximum_16bit_data))
             if not chunk:
                 return
-            self._drv.write_mem16(address, chunk)
+            self._drv.write_mem16(address, chunk, **kwargs)
             address += len(chunk)
 
-    def fill_mem16(self, address, pattern, size):
+    def fill_mem16(self, address, pattern, size, **kwargs):
         """Fill memory with pattern using 16 bit access
 
         Arguments:
@@ -357,12 +363,13 @@ class Swd():
         data = pattern * ((min(size, self._drv.maximum_16bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_16bit_data)
-            self._drv.write_mem16(address, data[index:index + chunk_size])
+            self._drv.write_mem16(
+                address, data[index:index + chunk_size], **kwargs)
             index = (index + chunk_size) % len(pattern)
             address += chunk_size
             size -= chunk_size
 
-    def read_mem32(self, address, size):
+    def read_mem32(self, address, size, **kwargs):
         """Read memory with 32 bit access
 
         Arguments:
@@ -373,9 +380,10 @@ class Swd():
             bytes of read data
         """
         return b''.join(self._iter_chunks(
-            self._drv.read_mem32, self._drv.maximum_32bit_data, address, size))
+            self._drv.read_mem32, self._drv.maximum_32bit_data,
+            address, size, **kwargs))
 
-    def write_mem32(self, address, data):
+    def write_mem32(self, address, data, **kwargs):
         """Write memory with 32 bit access
 
         Arguments:
@@ -388,10 +396,10 @@ class Swd():
                 _itertools.islice(data, 0, self._drv.maximum_32bit_data))
             if not chunk:
                 return
-            self._drv.write_mem32(address, chunk)
+            self._drv.write_mem32(address, chunk, **kwargs)
             address += len(chunk)
 
-    def fill_mem32(self, address, pattern, size):
+    def fill_mem32(self, address, pattern, size, **kwargs):
         """Fill memory with pattern using 32 bit access
 
         Arguments:
@@ -404,7 +412,8 @@ class Swd():
         data = pattern * ((min(size, self._drv.maximum_32bit_data) // len(pattern)) + 1)
         while size:
             chunk_size = min(size, self._drv.maximum_32bit_data)
-            self._drv.write_mem32(address, data[index:index + chunk_size])
+            self._drv.write_mem32(
+                address, data[index:index + chunk_size], **kwargs)
             index = (index + chunk_size) % len(pattern)
             address += chunk_size
             size -= chunk_size

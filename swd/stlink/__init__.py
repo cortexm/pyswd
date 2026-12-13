@@ -318,7 +318,8 @@ class Stlink:
         """
         _check_alignment(4, address=address)
 
-        ap = ap or self._com.default_ap
+        if ap is None:
+            ap = self._com.default_ap
         if ap != 0:
             return int.from_bytes(self.read_mem32(address, 4, ap=ap, **kwargs), 'little')
 
@@ -338,7 +339,8 @@ class Stlink:
         """
         _check_alignment(4, address=address)
 
-        ap = ap or self._com.default_ap
+        if ap is None:
+            ap = self._com.default_ap
         if ap != 0:
             self.write_mem32(address, value.to_bytes(4, 'little'), ap=ap, **kwargs)
             return

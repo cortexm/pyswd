@@ -240,6 +240,71 @@ class TestStlinkSetMem32(_TestStlink):
             str(context.exception), 'Address is not aligned to 4 Bytes')
 
 
+class TestStlinkAp(_TestStlink):
+    """Tests for selecting AP with default_ap and ap argument"""
+
+    def setUp(self):
+        super().setUp()
+        self._stlink.com.default_ap = 1
+
+    def test_get_mem32_default_ap(self):
+        """default AP 1 is used when ap argument is not given"""
+        self._usb.xfer_mock.set_return_data([
+            bytes([0x78, 0x56, 0x34, 0x12]),
+            bytes([0x80]) + bytes(11),
+        ])
+        value = self._stlink.get_mem32(0x08000000)
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+            {'command': bytes([
+                0xf2, 0x07, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00,
+                0x01, 0x00, 0x00, 0x00,
+            ]), 'data': None, 'rx_length': 4, 'tout': 200},
+            {'command': bytes([
+                0xf2, 0x3e,
+            ]), 'data': None, 'rx_length': 12, 'tout': 200},
+        ])
+        self.assertEqual(value, 0x12345678)
+
+    def test_get_mem32_ap0(self):
+        """explicit ap=0 overrides default AP"""
+        self._usb.xfer_mock.set_return_data([
+            bytes([0x80, 0x00, 0x00, 0x00, 0x78, 0x56, 0x34, 0x12]),
+        ])
+        value = self._stlink.get_mem32(0x08000000, ap=0)
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+            {'command': bytes([
+                0xf2, 0x36, 0x00, 0x00, 0x00, 0x08,
+            ]), 'data': None, 'rx_length': 8, 'tout': 200},
+        ])
+        self.assertEqual(value, 0x12345678)
+
+    def test_set_mem32_ap0(self):
+        """explicit ap=0 overrides default AP"""
+        self._usb.xfer_mock.set_return_data([
+            bytes([0x80, 0x00]),
+        ])
+        self._stlink.set_mem32(0x20000000, 0x12345678, ap=0)
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+            {'command': bytes([
+                0xf2, 0x35, 0x00, 0x00, 0x00, 0x20, 0x78, 0x56, 0x34, 0x12,
+            ]), 'data': None, 'rx_length': 2, 'tout': 200},
+        ])
+
+    def test_read_mem8_ap0(self):
+        """explicit ap=0 overrides default AP in memory command"""
+        self._usb.xfer_mock.set_return_data([
+            bytes([0x42]),
+        ])
+        self._stlink.read_mem8(
+            0x08000000, 1, check_last_error_status=False, ap=0)
+        self.assertEqual(self._usb.xfer_mock.get_call_log(), [
+            {'command': bytes([
+                0xf2, 0x0c, 0x00, 0x00, 0x00, 0x08, 0x01, 0x00,
+                0x00, 0x00, 0x00, 0x00,
+            ]), 'data': None, 'rx_length': 1, 'tout': 200},
+        ])
+
+
 class TestStlinkReadMem8(_TestStlink):
     """Tests for Stlink.read_mem8()"""
 

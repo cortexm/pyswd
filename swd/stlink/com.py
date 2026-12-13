@@ -755,6 +755,8 @@ class StlinkCom:
 
     def _encode_ap_csw(self, ap, csw):
         """ Encode AP and CSW word for READ_MEM_x and WRITE_MEM_x commands """
-        ap = (ap or self._default_ap) & 0xFF
+        if ap is None:
+            ap = self._default_ap
+        ap &= 0xFF
         csw = (csw or 0) & 0xFFFFFF00
         return ap | csw
