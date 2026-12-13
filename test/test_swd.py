@@ -16,9 +16,14 @@ def _fill_data(pattern, size):
 
 
 def _check_bytes(data):
-    """Driver accepts only bytes, same as real ST-Link USB layer"""
+    """Check that data are bytes and return them
+
+    Driver accepts only bytes (same as real ST-Link USB layer)
+    and Swd.read_mem* returns bytes.
+    """
     if not isinstance(data, bytes):
         raise TypeError(f"data are not type of bytes: {type(data)}")
+    return data
 
 
 class FncMock():
@@ -57,11 +62,11 @@ class DrvMock():
 
     def __init__(self):
         """MOCK CONSTRUCTOR"""
-        self.read_mem8_mock = FncMock([])
+        self.read_mem8_mock = FncMock(b'')
         self.write_mem8_mock = FncMock()
-        self.read_mem16_mock = FncMock([])
+        self.read_mem16_mock = FncMock(b'')
         self.write_mem16_mock = FncMock()
-        self.read_mem32_mock = FncMock([])
+        self.read_mem32_mock = FncMock(b'')
         self.write_mem32_mock = FncMock()
 
     @property
@@ -129,11 +134,11 @@ class TestReadMem(_TestSwd):
 
     def test_4bytes(self):
         """Test reading memory"""
-        data = list(range(4))
+        data = _data(4)
         self._drv.read_mem32_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x00000000, 4))
+        ret_data = _check_bytes(self._swd.read_mem(0x00000000, 4))
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0x00000000, 'size': 4},
         ])
@@ -141,11 +146,11 @@ class TestReadMem(_TestSwd):
 
     def test_64bytes(self):
         """Test reading memory"""
-        data = list(range(64))
+        data = _data(64)
         self._drv.read_mem32_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0xf1000004, 64))
+        ret_data = _check_bytes(self._swd.read_mem(0xf1000004, 64))
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0xf1000004, 'size': 64},
         ])
@@ -153,11 +158,11 @@ class TestReadMem(_TestSwd):
 
     def test_1024bytes(self):
         """Test reading memory"""
-        data = list(range(1024))
+        data = _data(1024)
         self._drv.read_mem32_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x02000008, 1024))
+        ret_data = _check_bytes(self._swd.read_mem(0x02000008, 1024))
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0x02000008, 'size': 1024},
         ])
@@ -165,12 +170,12 @@ class TestReadMem(_TestSwd):
 
     def test_1028bytes(self):
         """Test reading memory"""
-        data = list(range(1028))
+        data = _data(1028)
         self._drv.read_mem32_mock.set_return_data([
             data[:1024],
             data[1024:],
         ])
-        ret_data = list(self._swd.read_mem(0xf300000c, 1028))
+        ret_data = _check_bytes(self._swd.read_mem(0xf300000c, 1028))
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0xf300000c, 'size': 1024},
             {'address': 0xf300040c, 'size': 4},
@@ -179,12 +184,12 @@ class TestReadMem(_TestSwd):
 
     def test_2048bytes(self):
         """Test reading memory"""
-        data = list(range(2048))
+        data = _data(2048)
         self._drv.read_mem32_mock.set_return_data([
             data[:1024],
             data[1024:],
         ])
-        ret_data = list(self._swd.read_mem(0x04000010, 2048))
+        ret_data = _check_bytes(self._swd.read_mem(0x04000010, 2048))
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0x04000010, 'size': 1024},
             {'address': 0x04000410, 'size': 1024},
@@ -197,11 +202,11 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_1byte(self):
         """Test reading memory"""
-        data = list(range(1))
+        data = _data(1)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0xf5000014, 1))
+        ret_data = _check_bytes(self._swd.read_mem(0xf5000014, 1))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0xf5000014, 'size': 1},
         ])
@@ -209,11 +214,11 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_5byte(self):
         """Test reading memory"""
-        data = list(range(5))
+        data = _data(5)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x20000000, 5))
+        ret_data = _check_bytes(self._swd.read_mem(0x20000000, 5))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x20000000, 'size': 5},
         ])
@@ -221,11 +226,11 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_63bytes(self):
         """Test reading memory"""
-        data = list(range(63))
+        data = _data(63)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x06000018, 63))
+        ret_data = _check_bytes(self._swd.read_mem(0x06000018, 63))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x06000018, 'size': 63},
         ])
@@ -233,14 +238,14 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_65bytes(self):
         """Test reading memory"""
-        data = list(range(65))
+        data = _data(65)
         self._drv.read_mem8_mock.set_return_data([
             data[64:],
         ])
         self._drv.read_mem32_mock.set_return_data([
             data[:64],
         ])
-        ret_data = list(self._swd.read_mem(0xf700001c, 65))
+        ret_data = _check_bytes(self._swd.read_mem(0xf700001c, 65))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0xf700005c, 'size': 1},
         ])
@@ -251,14 +256,14 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_1023bytes(self):
         """Test reading memory"""
-        data = list(range(1023))
+        data = _data(1023)
         self._drv.read_mem8_mock.set_return_data([
             data[1020:],
         ])
         self._drv.read_mem32_mock.set_return_data([
             data[:1020],
         ])
-        ret_data = list(self._swd.read_mem(0x08000020, 1023))
+        ret_data = _check_bytes(self._swd.read_mem(0x08000020, 1023))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x0800041c, 'size': 3},
         ])
@@ -269,14 +274,14 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_1025bytes(self):
         """Test reading memory"""
-        data = list(range(1025))
+        data = _data(1025)
         self._drv.read_mem8_mock.set_return_data([
             data[1024:],
         ])
         self._drv.read_mem32_mock.set_return_data([
             data[:1024],
         ])
-        ret_data = list(self._swd.read_mem(0xf9000024, 1025))
+        ret_data = _check_bytes(self._swd.read_mem(0xf9000024, 1025))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0xf9000424, 'size': 1},
         ])
@@ -287,14 +292,14 @@ class TestReadMemUnalignedSize(_TestSwd):
 
     def test_1087bytes(self):
         """Test reading memory"""
-        data = list(range(1087))
+        data = _data(1087)
         self._drv.read_mem8_mock.set_return_data([
             data[1024:],
-        ], [])
+        ], b'')
         self._drv.read_mem32_mock.set_return_data([
             data[:1024],
-        ], [])
-        ret_data = list(self._swd.read_mem(0x0a000028, 1087))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0x0a000028, 1087))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x0a000428, 'size': 63},
         ])
@@ -309,11 +314,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1byte1(self):
         """Test reading memory"""
-        data = list(range(1))
+        data = _data(1)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000001, 1))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000001, 1))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000001, 'size': 1},
         ])
@@ -321,11 +326,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1byte2(self):
         """Test reading memory"""
-        data = list(range(1))
+        data = _data(1)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000002, 1))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000002, 1))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000002, 'size': 1},
         ])
@@ -333,11 +338,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1byte3(self):
         """Test reading memory"""
-        data = list(range(1))
+        data = _data(1)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000003, 1))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000003, 1))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000003, 'size': 1},
         ])
@@ -345,11 +350,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_2bytes1(self):
         """Test reading memory"""
-        data = list(range(2))
+        data = _data(2)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000001, 2))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000001, 2))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000001, 'size': 2},
         ])
@@ -357,11 +362,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_2bytes2(self):
         """Test reading memory"""
-        data = list(range(2))
+        data = _data(2)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000002, 2))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000002, 2))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000002, 'size': 2},
         ])
@@ -369,11 +374,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_2bytes3(self):
         """Test reading memory"""
-        data = list(range(2))
+        data = _data(2)
         self._drv.read_mem8_mock.set_return_data([
             data,
-        ], [])
-        ret_data = list(self._swd.read_mem(0x10000003, 2))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0x10000003, 2))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000003, 'size': 2},
         ])
@@ -381,11 +386,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_3bytes1(self):
         """Test reading memory"""
-        data = list(range(3))
+        data = _data(3)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000001, 3))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000001, 3))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000001, 'size': 3},
         ])
@@ -393,11 +398,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_3bytes2(self):
         """Test reading memory"""
-        data = list(range(3))
+        data = _data(3)
         self._drv.read_mem8_mock.set_return_data([
             data,
-        ], [])
-        ret_data = list(self._swd.read_mem(0x10000002, 3))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0x10000002, 3))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000002, 'size': 3},
         ])
@@ -405,11 +410,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_3bytes3(self):
         """Test reading memory"""
-        data = list(range(3))
+        data = _data(3)
         self._drv.read_mem8_mock.set_return_data([
             data,
-        ], [])
-        ret_data = list(self._swd.read_mem(0x10000003, 3))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0x10000003, 3))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000003, 'size': 3},
         ])
@@ -417,11 +422,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_4bytes1(self):
         """Test reading memory"""
-        data = list(range(4))
+        data = _data(4)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000001, 4))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000001, 4))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000001, 'size': 4},
         ])
@@ -429,11 +434,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_4bytes2(self):
         """Test reading memory"""
-        data = list(range(4))
+        data = _data(4)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000002, 4))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000002, 4))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000002, 'size': 4},
         ])
@@ -441,11 +446,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_4bytes3(self):
         """Test reading memory"""
-        data = list(range(4))
+        data = _data(4)
         self._drv.read_mem8_mock.set_return_data([
             data,
         ])
-        ret_data = list(self._swd.read_mem(0x10000003, 4))
+        ret_data = _check_bytes(self._swd.read_mem(0x10000003, 4))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x10000003, 'size': 4},
         ])
@@ -453,11 +458,11 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_64bytes(self):
         """Test reading memory"""
-        data = list(range(64))
+        data = _data(64)
         self._drv.read_mem8_mock.set_return_data([
             data,
-        ], [])
-        ret_data = list(self._swd.read_mem(0xe1000005, 64))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0xe1000005, 64))
         self.assertEqual([
             {'address': 0xe1000005, 'size': 64},
         ], self._drv.read_mem8_mock.get_call_log())
@@ -465,14 +470,14 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_67bytes(self):
         """Test reading memory"""
-        data = list(range(67))
+        data = _data(67)
         self._drv.read_mem8_mock.set_return_data([
             data[:63],
         ])
         self._drv.read_mem32_mock.set_return_data([
             data[63:],
         ])
-        ret_data = list(self._swd.read_mem(0x12000009, 67))
+        ret_data = _check_bytes(self._swd.read_mem(0x12000009, 67))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x12000009, 'size': 63},
         ])
@@ -483,12 +488,12 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_126bytes(self):
         """Test reading memory"""
-        data = list(range(126))
+        data = _data(126)
         self._drv.read_mem8_mock.set_return_data([
             data[:63],
             data[63:],
         ])
-        ret_data = list(self._swd.read_mem(0xe300000d, 126))
+        ret_data = _check_bytes(self._swd.read_mem(0xe300000d, 126))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0xe300000d, 'size': 63},
             {'address': 0xe300004c, 'size': 63},
@@ -497,14 +502,14 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1024bytes(self):
         """Test reading memory"""
-        data = list(range(1023))
+        data = _data(1023)
         self._drv.read_mem8_mock.set_return_data([
             data[:63],
         ])
         self._drv.read_mem32_mock.set_return_data([
             data[63:],
         ])
-        ret_data = list(self._swd.read_mem(0x14000011, 1023))
+        ret_data = _check_bytes(self._swd.read_mem(0x14000011, 1023))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x14000011, 'size': 63},
         ])
@@ -515,14 +520,14 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1087bytes(self):
         """Test reading memory"""
-        data = list(range(1087))
+        data = _data(1087)
         self._drv.read_mem8_mock.set_return_data([
             data[:63],
-        ], [])
+        ], b'')
         self._drv.read_mem32_mock.set_return_data([
             data[63:],
-        ], [])
-        ret_data = list(self._swd.read_mem(0xe5000015, 1087))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0xe5000015, 1087))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0xe5000015, 'size': 63},
         ])
@@ -533,21 +538,98 @@ class TestReadMemUnalignedAddress(_TestSwd):
 
     def test_1150bytes(self):
         """Test reading memory"""
-        data = list(range(1150))
+        data = _data(1150)
         self._drv.read_mem8_mock.set_return_data([
             data[:63],
             data[1087:],
-        ], [])
+        ], b'')
         self._drv.read_mem32_mock.set_return_data([
             data[63:1087],
-        ], [])
-        ret_data = list(self._swd.read_mem(0x16000019, 1150))
+        ], b'')
+        ret_data = _check_bytes(self._swd.read_mem(0x16000019, 1150))
         self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
             {'address': 0x16000019, 'size': 63},
             {'address': 0x16000458, 'size': 63},
         ])
         self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
             {'address': 0x16000058, 'size': 1024},
+        ])
+        self.assertEqual(ret_data, data)
+
+
+class TestIterMem(_TestSwd):
+    """Tests for Swd.iter_mem"""
+
+    def test_chunks(self):
+        """Every driver transfer is one bytes chunk"""
+        data = _data(1150)
+        self._drv.read_mem8_mock.set_return_data([
+            data[:63],
+            data[1087:],
+        ], b'')
+        self._drv.read_mem32_mock.set_return_data([
+            data[63:1087],
+        ], b'')
+        chunks = list(self._swd.iter_mem(0x16000019, 1150))
+        self.assertEqual(chunks, [data[:63], data[63:1087], data[1087:]])
+
+    def test_lazy(self):
+        """Memory is read when next chunk is requested"""
+        data = _data(2048)
+        self._drv.read_mem32_mock.set_return_data([
+            data[:1024],
+            data[1024:],
+        ])
+        chunks = self._swd.iter_mem(0x20000000, 2048)
+        self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [])
+        self.assertEqual(next(chunks), data[:1024])
+        self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
+            {'address': 0x20000000, 'size': 1024},
+        ])
+
+
+class TestReadMemAccess(_TestSwd):
+    """Tests for Swd.read_mem8, Swd.read_mem16 and Swd.read_mem32"""
+
+    def test_read_mem8(self):
+        """Test reading memory with 8 bit access"""
+        data = _data(100)
+        self._drv.read_mem8_mock.set_return_data([
+            data[:64],
+            data[64:],
+        ])
+        ret_data = _check_bytes(self._swd.read_mem8(0x20000001, 100))
+        self.assertEqual(self._drv.read_mem8_mock.get_call_log(), [
+            {'address': 0x20000001, 'size': 64},
+            {'address': 0x20000041, 'size': 36},
+        ])
+        self.assertEqual(ret_data, data)
+
+    def test_read_mem16(self):
+        """Test reading memory with 16 bit access"""
+        data = _data(1030)
+        self._drv.read_mem16_mock.set_return_data([
+            data[:1024],
+            data[1024:],
+        ])
+        ret_data = _check_bytes(self._swd.read_mem16(0x20000002, 1030))
+        self.assertEqual(self._drv.read_mem16_mock.get_call_log(), [
+            {'address': 0x20000002, 'size': 1024},
+            {'address': 0x20000402, 'size': 6},
+        ])
+        self.assertEqual(ret_data, data)
+
+    def test_read_mem32(self):
+        """Test reading memory with 32 bit access"""
+        data = _data(2048)
+        self._drv.read_mem32_mock.set_return_data([
+            data[:1024],
+            data[1024:],
+        ])
+        ret_data = _check_bytes(self._swd.read_mem32(0x20000004, 2048))
+        self.assertEqual(self._drv.read_mem32_mock.get_call_log(), [
+            {'address': 0x20000004, 'size': 1024},
+            {'address': 0x20000404, 'size': 1024},
         ])
         self.assertEqual(ret_data, data)
 

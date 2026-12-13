@@ -135,12 +135,31 @@ Get MCU ID code
 - size: number of bytes to read from memory
 
 #### Return:
-  iterable of read data
+  bytes of read data
 
 ```Python
 >>> data = dev.read_mem(0x08000000, 16)
->>> ' '.join(['%02x' % d for d in data])
+>>> data.hex(' ')
 '00 10 00 20 45 00 00 08 41 00 00 08 41 00 00 08'
+```
+
+### Iterate memory
+`iter_mem(address, size)` - read memory in chunks, automatically select read access
+
+Each chunk is read from debugger when requested, so whole memory block is never stored at once.
+This is useful for big memory blocks, like dump into file or continuous printing.
+
+#### Arguments:
+- address: address in memory
+- size: number of bytes to read from memory
+
+#### Return:
+  iterator of bytes chunks (one chunk per debugger transfer)
+
+```Python
+>>> with open('flash.bin', 'wb') as flash_file:
+...     for chunk in dev.iter_mem(0x08000000, 1024 * 1024):
+...         flash_file.write(chunk)
 ```
 
 ### Write memory
@@ -151,12 +170,12 @@ Get MCU ID code
 
 #### Arguments:
 - address: address in memory
-- data: list or iterable of bytes whic will be stored into memory
+- data: bytes, list or iterable of bytes which will be stored into memory
 
 ```Python
->>> dev.write_mem(0x20000100, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+>>> dev.write_mem(0x20000100, bytes(range(1, 16)))
 >>> data = dev.read_mem(0x20000100, 15)
->>> ' '.join(['%02x' % d for d in data])
+>>> data.hex(' ')
 '01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f'
 ```
 
@@ -168,13 +187,13 @@ Get MCU ID code
 
 #### Arguments:
 - address: address in memory
-- pattern: list or iterable of bytes whic will be stored into memory
+- pattern: bytes, list or iterable of bytes which will be stored into memory
 - size: number of bytes to fill memory
 
 ```Python
 >>> dev.fill_mem(0x20000300, [5, 6, 7], 20)
 >>> data = dev.read_mem(0x20000300, 20)
->>> ' '.join(['%02x' % d for d in data])
+>>> data.hex(' ')
 '05 06 07 05 06 07 05 06 07 05 06 07 05 06 07 05 06 07 05 06'
 ```
 

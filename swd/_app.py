@@ -105,6 +105,19 @@ def chunks(data, chunk_size):
         yield chunk
 
 
+def split_lines(data_chunks, line_size=16):
+    """Split stream of bytes chunks into lines with line_size bytes"""
+    rest = b''
+    for chunk in data_chunks:
+        data = rest + chunk
+        end = len(data) - len(data) % line_size
+        for index in range(0, end, line_size):
+            yield data[index:index + line_size]
+        rest = data[end:]
+    if rest:
+        yield rest
+
+
 def hex_line8(chunk):
     """Create 8 bit hex string from bytes in chunk"""
     result = ' '.join([
@@ -212,11 +225,17 @@ class Application:
         """Print info string"""
         sys.stderr.write(f"{prefix}{msg}\n")
 
-    def print_buffer(self, addr, data, hex_line=hex_line8):
-        """Print buffer in hex and ASCII"""
-        prev_chunk = []
+    def print_buffer(self, addr, data_chunks, hex_line=hex_line8):
+        """Print buffer in hex and ASCII
+
+        Arguments:
+            addr: address of first byte
+            data_chunks: iterable of bytes chunks, printed as they come
+            hex_line: function to format one line in hex
+        """
+        prev_chunk = None
         same_chunk = False
-        for chunk in chunks(data, 16):
+        for chunk in split_lines(data_chunks, 16):
             if self._verbose > 0 or prev_chunk != chunk:
                 print('%08x  %s  %s' % (
                     addr,
@@ -250,8 +269,8 @@ class Application:
         elif len(params) == 2:
             size = convert_numeric(params[1])
             test_alignment(size, "Size", 4)
-            data = self._swd.read_mem(addr, size)
-            self.print_buffer(addr, data, hex_line32)
+            data_chunks = self._swd.iter_mem(addr, size)
+            self.print_buffer(addr, data_chunks, hex_line32)
         else:
             raise PyswdException("too many parameters")
 
@@ -267,8 +286,8 @@ class Application:
         elif len(params) == 2:
             size = convert_numeric(params[1])
             test_alignment(size, "Size", 2)
-            data = self._swd.read_mem(addr, size)
-            self.print_buffer(addr, data, hex_line16)
+            data_chunks = self._swd.iter_mem(addr, size)
+            self.print_buffer(addr, data_chunks, hex_line16)
         else:
             raise PyswdException("too many parameters")
 
@@ -279,11 +298,11 @@ class Application:
         addr = convert_numeric(params[0])
         if len(params) == 1:
             data = self._swd.read_mem(addr, 1)
-            print("%08x: %02x" % (addr, next(data)))
+            print("%08x: %02x" % (addr, data[0]))
         elif len(params) == 2:
             size = convert_numeric(params[1])
-            data = self._swd.read_mem(addr, size)
-            self.print_buffer(addr, data, hex_line8)
+            data_chunks = self._swd.iter_mem(addr, size)
+            self.print_buffer(addr, data_chunks, hex_line8)
         else:
             raise PyswdException("too many parameters")
 
@@ -467,6 +486,10 @@ class Application:
             self.print_error(f"Stlink error: {err}.")
         except swd.stlink.usb.StlinkUsbException as err:
             self.print_error(f"StlinkCom error: {err}.")
+        except KeyboardInterrupt:
+            self.print_info("Interrupted.")
+            # conventional exit code for termination by SIGINT
+            return 130
         else:
             return 0
         return 1

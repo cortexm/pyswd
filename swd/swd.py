@@ -142,8 +142,57 @@ class Swd():
             return min(size, self._drv.maximum_8bit_data - (address % 4))
         return 0
 
+    @staticmethod
+    def _iter_chunks(read_fnc, chunk_size_max, address, size):
+        """Read memory in chunks with selected driver read function
+
+        Arguments:
+            read_fnc: driver function to read one chunk
+            chunk_size_max: maximum size of one chunk
+            address: address in memory
+            size: number of bytes to read
+
+        Return:
+            iterator of bytes chunks
+        """
+        while size:
+            chunk_size = min(size, chunk_size_max)
+            yield read_fnc(address, chunk_size)
+            address += chunk_size
+            size -= chunk_size
+
+    def iter_mem(self, address, size, **kwargs):
+        """Iterate memory in chunks
+
+        Automatically use 8 and 32 bit access read which depends on alignment.
+        Each chunk is read from driver when requested, so this is suitable
+        for big memory blocks (e.g. dump into file or continuous printing).
+
+        Arguments:
+            address: address in memory
+            size: number of bytes to read
+
+        Return:
+            iterator of bytes chunks (one chunk per driver transfer)
+        """
+        chunk_size = self._get_chunk_size_to_align_address(address, size)
+        if chunk_size:
+            yield self._drv.read_mem8(address, chunk_size, **kwargs)
+            address += chunk_size
+            size -= chunk_size
+        while size:
+            chunk_size = size
+            if chunk_size < self._drv.maximum_8bit_data and chunk_size % 4:
+                yield self._drv.read_mem8(address, chunk_size, **kwargs)
+            else:
+                chunk_size = min(chunk_size, self._drv.maximum_32bit_data)
+                chunk_size -= chunk_size % 4
+                yield self._drv.read_mem32(address, chunk_size, **kwargs)
+            address += chunk_size
+            size -= chunk_size
+
     def read_mem(self, address, size, **kwargs):
-        """Read bytes memory
+        """Read memory
 
         Automatically use 8 and 32 bit access read which depends on alignment
 
@@ -152,23 +201,9 @@ class Swd():
             size: number of bytes to read
 
         Return:
-            iterable of read data
+            bytes of read data
         """
-        chunk_size = self._get_chunk_size_to_align_address(address, size)
-        if chunk_size:
-            yield from self._drv.read_mem8(address, chunk_size, **kwargs)
-            address += chunk_size
-            size -= chunk_size
-        while size:
-            chunk_size = size
-            if chunk_size < self._drv.maximum_8bit_data and chunk_size % 4:
-                yield from self._drv.read_mem8(address, chunk_size, **kwargs)
-            else:
-                chunk_size = min(chunk_size, self._drv.maximum_32bit_data)
-                chunk_size -= chunk_size % 4
-                yield from self._drv.read_mem32(address, chunk_size, **kwargs)
-            address += chunk_size
-            size -= chunk_size
+        return b''.join(self.iter_mem(address, size, **kwargs))
 
     def write_mem(self, address, data, **kwargs):
         """Write memory
@@ -241,13 +276,10 @@ class Swd():
             size: number of bytes to read
 
         Return:
-            iterable of read data
+            bytes of read data
         """
-        while size:
-            chunk_size = min(size, self._drv.maximum_8bit_data)
-            yield from self._drv.read_mem8(address, chunk_size)
-            address += chunk_size
-            size -= chunk_size
+        return b''.join(self._iter_chunks(
+            self._drv.read_mem8, self._drv.maximum_8bit_data, address, size))
 
     def write_mem8(self, address, data):
         """Write memory with 8 bit access
@@ -291,13 +323,10 @@ class Swd():
             size: number of bytes to read
 
         Return:
-            iterable of read data
+            bytes of read data
         """
-        while size:
-            chunk_size = min(size, self._drv.maximum_16bit_data)
-            yield from self._drv.read_mem16(address, chunk_size)
-            address += chunk_size
-            size -= chunk_size
+        return b''.join(self._iter_chunks(
+            self._drv.read_mem16, self._drv.maximum_16bit_data, address, size))
 
     def write_mem16(self, address, data):
         """Write memory with 16 bit access
@@ -341,13 +370,10 @@ class Swd():
             size: number of bytes to read
 
         Return:
-            iterable of read data
+            bytes of read data
         """
-        while size:
-            chunk_size = min(size, self._drv.maximum_32bit_data)
-            yield from self._drv.read_mem32(address, chunk_size)
-            address += chunk_size
-            size -= chunk_size
+        return b''.join(self._iter_chunks(
+            self._drv.read_mem32, self._drv.maximum_32bit_data, address, size))
 
     def write_mem32(self, address, data):
         """Write memory with 32 bit access
